@@ -19,7 +19,7 @@ builds and serves the apps.
 
 <LikeC4View viewId="index" client:only="react" />
 
-## One core, three clients
+## One core, four clients
 
 The fleet pins one kayra package. Its core declares every operation once,
 validates the fleet and builds pure plans. The interpreter runs those plans;
@@ -31,6 +31,8 @@ the same local API, which calls the core and streams events, secret questions
 and terminal sessions. `kayra serve --ui --api` runs both clients on the
 operator's machine, where the fleet, SSH keys and the age key that opens its
 secrets already live.
+
+Agents use the same catalog through the MCP server over stdio.
 
 <LikeC4View viewId="clients" client:only="react" />
 
@@ -72,6 +74,8 @@ These views show how the [experimental rollout implementation](../recoverable-ro
 handles opted-in Swarm applications. The coordinator, platform integration and
 runtime adapters share the existing privileged process. The builder remains a
 separate process. Existing Compose applications use the compatibility path.
+
+Follow a release through [admission, migration recovery and promotion](../rollouts/).
 
 <LikeC4View viewId="deliveryBoundaries" client:only="react" />
 

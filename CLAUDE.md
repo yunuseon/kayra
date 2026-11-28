@@ -141,7 +141,7 @@ Every client offers kayra's full feature set: a new operation reaches every one.
 
 ## The fleet contract: one folder per server
 
-What a fleet holds (`server.yml`, `vars.yml`, `secrets.yml`, `apps/`, `terraform/`), where a value goes, the kinds and targets, adopting a server and testing a branch against a multipass one: the site's `site/src/content/docs/concepts/fleet.md`, the one copy. Read it before changing what kayra reads from a fleet. What it means for kayra's own code:
+What a fleet holds (`server.yml`, `vars.yml`, `secrets.yml`, `apps/`, `terraform/`), where a value goes, the kinds and targets, adopting a server and testing a branch against a multipass one: the site's `site/src/content/docs/concepts/fleet.mdx`, the one copy. Read it before changing what kayra reads from a fleet. What it means for kayra's own code:
 
 - `kind` picks the playbook (`ansible/playbooks/<kind>.yml`); only `platform` servers run apps.
 - **Hetzner servers only change from `main` as merged, with a released kayra.** Every kayra command deploys the local checkout; `require-main.sh` makes `provision`, `adopt`, `setup`, `apps` and `app purge` refuse a hetzner or home server unless the fleet's checkout is a clean `main` equal to `origin/main` (other servers' folders may be dirty — that is where test pointers live) and its kayra is the pinned package, not a link. A secrets edit for prod therefore goes through a PR before it is deployed. Never add a bypass: deploying a feature branch to prod once turned the platform's own checks off there.
@@ -323,7 +323,7 @@ the app secrets, and Traefik never routes to it.
   `renovate_repositories`); no
   floating tags such as `latest` or `lts`.
 
-See the site's `site/src/content/docs/concepts/ci-isolation.md` for what is still reachable.
+See the site's `site/src/content/docs/concepts/ci-isolation.mdx` for what is still reachable.
 
 ### Checks: the rules above, enforced
 
@@ -401,7 +401,7 @@ cannot reach existing servers, so it becomes a second, drifting copy.
 ## Stack & conventions
 
 - **Reverse proxy:** Traefik v3.7. Platform subdomains: `auth.`, `traefik.`, `deploy.`, and `status.` where the server runs a monitor; apps claim their own (e.g. `www.`, `api.`). Platform subdomains live in `hosts.conf`, app ones in each `app.yml`'s routes — `scripts/local/setup-hosts.sh`, `scripts/local/certs.sh` and the app role all read those, so they cannot drift.
-- **Auth:** Authelia at `auth.<domain>`, passkeys. Staff only, one `admin` group, users in a YAML file rendered from `secrets.yml`. See the site's `site/src/content/docs/concepts/authentication.md`.
+- **Auth:** Authelia at `auth.<domain>`, passkeys. Staff only, one `admin` group, users in a YAML file rendered from `secrets.yml`. See the site's `site/src/content/docs/concepts/authentication.mdx`.
 - **Ansible's output is kayra's** (`ansible/callback_plugins/kayra.py`, the `stdout_callback` in `ansible.cfg`): changed tasks (with diffs under `--diff`, so `kayra plan` shows them), failures with their message and output, what a `debug` task says, a recap; ok and skipped tasks are only counted. Indented to sit under kayra's step, the task at work redrawn in place on a terminal, holding Display's lock. A task whose result an operator must read uses `debug`, not an ok result. `ANSIBLE_STDOUT_CALLBACK=default` brings back Ansible's own. Each kind of result is a task in `ci/tests/ansible-output/play.yml` (`platform:ansible-output`); a new kind gets one.
 
 ## Working here as an AI agent

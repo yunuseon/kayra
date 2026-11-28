@@ -2,6 +2,8 @@
 title: Authentication
 description: Staff login with Authelia; apps bring their own.
 ---
+import { Tabs, TabItem } from "@astrojs/starlight/components";
+import { LikeC4View } from "likec4:react";
 
 Authelia guards the platform's own pages — the runs pages and Traefik's dashboard —
 for the operators. Apps bring their own login: their users belong to the app
@@ -9,12 +11,20 @@ and its customer, never to this file (see the app contract).
 
 ## How it fits together
 
-```
-browser ──▶ Traefik ──forwardAuth──▶ Authelia     (is this operator signed in?)
-                │
-                ▼
-      runs pages / Traefik dashboard
-```
+<Tabs>
+  <TabItem label="Staff request">
+    A runs-page request goes through Traefik and Authelia. A valid staff session
+    lets it through to the runs page.
+
+    <LikeC4View viewId="staffRequest" client:only="react" />
+  </TabItem>
+  <TabItem label="App request">
+    A visitor reaches the application through the edge router. The app owns
+    its login and session.
+
+    <LikeC4View viewId="appRequest" client:only="react" />
+  </TabItem>
+</Tabs>
 
 Traefik asks Authelia about every request to a router that carries
 `authelia@file`, and Authelia either redirects to its portal at
@@ -65,16 +75,14 @@ to the deployer over SSH, and webhooks skip it.
 **Lost passkeys.** Credentials live in the `authelia-data` volume. If it is lost,
 everyone re-enrols with their bootstrap password. Back it up.
 
-## Why these are not SSO
+## Registry access
 
-- **The registry.** The Docker CLI cannot follow a browser OIDC redirect; a
-  forwardAuth on it would break every push. It has no router instead.
+The registry lives on the internal network. Docker clients use the registry
+protocol directly without a browser login.
 
-## Why apps do not use it
+## Application sessions
 
-Anything **inside** `platform-public` — every app's containers — can reach
-another app's service directly, by container name, and send any header it
-likes: Traefik strips forged `Remote-*` headers only on the way in from
-outside. An app trusting identity headers would be only as safe as the least
-trustworthy app on the same server. An app that resolves its own sessions has
-no such dependency, and keeps working without the platform.
+Compose workloads attached to `platform-public` share a network and can send
+requests directly to services on it. Those requests bypass Traefik's public
+header handling. Keep session validation in the application and scope identity
+to the customer who owns it.

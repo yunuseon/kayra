@@ -4,6 +4,7 @@ description: What goes into a fleet repository, and where each value belongs.
 sidebar:
   order: 2
 ---
+import { LikeC4View } from "likec4:react";
 
 A **fleet** is a git repository holding `servers/`, one folder per server, and
 a `package.json` that pins the kayra version it runs. kayra knows no fleet by
@@ -12,6 +13,18 @@ with `servers/defaults.yml`) and validates every server whenever it loads it
 — a broken `server.yml` anywhere stops every command.
 
 The operating model is **one server per customer** (occasionally several apps on one server to save money), plus special-purpose servers. Everything about a server lives in its folder of the fleet; kayra holds only reusable code.
+
+## From a fleet change to a running server
+
+Validation reads the fleet. Provisioning and setup change different layers.
+Registration applies the operator's settings and secrets for each app.
+Verification checks the resulting routes, platform services and workload
+health. The [change walkthrough](../../guides/change-a-fleet/) helps you
+choose the command for the layer you changed.
+
+<LikeC4View viewId="fleetReconciliation" client:only="react" />
+
+## Where configuration lives
 
 ```
 servers/shop-prod/
@@ -52,7 +65,7 @@ apps:
 - **Adopting a server we did not create** (it keeps its IP/type/price): `import {}` it into its `terraform/`, rebuild it from the Hetzner console/API, `kayra adopt <name>` (creates `deploy` as root, once), then `kayra deploy <name>`. `hcloud-server` ignores `user_data`/`ssh_keys`/`image` for exactly this — and so that a cloud-init edit never replaces a live server.
 - **Testing platform changes before merging:** `npm link @yunuseon/kayra` to the branch's checkout in the fleet, and `ref: <branch>` on the app entry, against a multipass server. Only a multipass server ever runs anything but a release: `require-main.sh` refuses a hetzner or home server while the fleet's kayra is a linked checkout.
 - **Hetzner servers only change from `main` as merged, with a released kayra.** Every kayra command deploys the local checkout; `require-main.sh` makes `provision`, `adopt`, `setup`, `apps` and `app purge` refuse a hetzner or home server unless the fleet's checkout is a clean `main` equal to `origin/main` (other servers' folders may be dirty — that is where test pointers live) and its kayra is the pinned package, not a link. A secrets edit for prod therefore goes through a PR before it is deployed. Never add a bypass: deploying a feature branch to prod once turned the platform's own checks off there.
-- **An app in its own repo** needs, once: the platform's `git_token` extended to the repo (clone, commit statuses) and the Renovate token if Renovate keeps it current, a push webhook to `https://deploy.<domain>/hook/<app>` signed with the platform's `webhook_secret` (a Forgejo on the same server: `http://builder:8080/hook/<app>`, set by `forgejo-config`), and `kayra apps <server>`. The hourly poll deploys a moved ref even without the webhook. The app's local dev never needs the platform.
+- **An app in its own repo** needs the platform's `git_token` extended to the repo and, if applicable, the Renovate token. Register it with `kayra apps <server>`. Compose apps can deploy by signed webhook or by polling the registered ref. Managed Swarm apps use an explicit build and prepare request for an exact commit.
 
 ## Secrets
 

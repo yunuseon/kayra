@@ -2,6 +2,7 @@
 title: CI isolation
 description: Why app code cannot reach the host or the platform.
 ---
+import { LikeC4View } from "likec4:react";
 
 Apps are built from branches anyone with push access controls. The platform
 treats that code as untrusted: it may run, but only where it cannot reach the
@@ -9,21 +10,13 @@ host or the platform.
 
 ## Who runs what
 
-```
-forge webhook ──▶ builder    no docker socket, no docker CLI, no app secrets,
-   (HMAC)           │        no language toolchain; checks out the app at the
-                    │        commit asked for
-                    │ buildctl over TCP
-                    ▼
-                  buildkitd  rootless, under AppArmor profile buildkit-rootless;
-                    │        runs the app's Dockerfiles — the only app code CI executes
-                    ▼
-                  registry   on platform-internal only; no router
-                    ▲
-                  deployer   holds the docker socket and the app secrets; never
-                             routed; re-checks the builder's bundle, runs only
-                             admission (compose policy) and `docker compose up`
-```
+<LikeC4View viewId="buildBoundary" client:only="react" />
+
+Imagine an app author changes a Dockerfile. The builder checks out that
+commit, then rootless BuildKit executes the build instructions under its
+AppArmor profile. The builder's bundle crosses back into the deployer as
+untrusted data. The deployer checks image ownership and workload declarations
+before the runtime starts containers with the app's admitted inputs.
 
 - **No pipeline comes from an app.** Every app runs the same run, the
   platform's own code, shipped with the kayra release the fleet pins. The
@@ -40,8 +33,9 @@ forge webhook ──▶ builder    no docker socket, no docker CLI, no app secre
   the compose files pass `compose-policy.sh` (an allow-list, memory limits
   required, no host access, no foreign images/networks/volumes, `env_file`
   refused) before `docker compose up`.
-- **Secrets reach only their own app's compose commands**, read by the
-  deployer from files only it mounts.
+- **Runtime secrets reach admitted workloads.** Compose reads its app's inputs
+  from deployer-only mounts. Managed Swarm materializes the protected generation
+  referenced by the accepted plan. The builder sees public metadata.
 
 ## Why buildkitd has its own AppArmor profile
 

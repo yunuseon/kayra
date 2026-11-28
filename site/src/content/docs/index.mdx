@@ -13,29 +13,27 @@ hero:
       icon: external
       variant: minimal
 ---
-import { Card, CardGrid } from "@astrojs/starlight/components";
+import { CardGrid, LinkCard } from "@astrojs/starlight/components";
 import { LikeC4View } from "likec4:react";
 
+## Find your way in
+
 <CardGrid>
-  <Card title="Apps are untrusted" icon="seti:lock">
-    Builds run in rootless BuildKit without a Docker socket; compose files are
-    admitted against an allow-list before anything starts.
-  </Card>
-  <Card title="Apps are data" icon="document">
-    An app is an `app.yml` and its Dockerfiles — no pipeline, no Ansible.
-    It can leave with its customer at any time.
-  </Card>
-  <Card title="Servers are code" icon="setting">
-    A fleet repository describes every server; kayra turns it into machines
-    with OpenTofu and Ansible, every version pinned.
-  </Card>
-  <Card title="Small and yours" icon="laptop">
-    A Hetzner box, a machine at home, a local VM. No cloud beyond that.
-  </Card>
+  <LinkCard title="Operate a fleet" href="./guides/change-a-fleet/"
+    description="Decide when to preview, apply host settings, register apps or deploy a release." />
+  <LinkCard title="Bring an application" href="./concepts/app-contract/"
+    description="Wire app.yml, Docker images, routes, settings and readiness into the platform." />
+  <LinkCard title="Follow a release" href="./concepts/rollouts/"
+    description="See how capacity, compatibility, migrations and recovery affect a managed Swarm rollout." />
+  <LinkCard title="Trace a trust boundary" href="./concepts/ci-isolation/"
+    description="Follow an image from untrusted source to BuildKit, the registry and an admitted workload." />
 </CardGrid>
 
-## At a glance
+## See how the pieces fit
 
-Click an element to open its view; drag to pan, scroll to zoom.
+A fleet pins the Kayra package and declares the machines it operates.
+Application repositories declare what to build and run. On each platform
+server, Traefik handles requests while Kayra builds and deploys the apps.
+Select a component in the diagram to explore it.
 
 <LikeC4View viewId="index" client:only="react" />

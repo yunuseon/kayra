@@ -9,6 +9,10 @@ their compatibility path and its original guarantees. The acceptance results
 cover a single-node test fleet. Implementation notes below describe successive
 stages and preserve the limitations of the intermediate versions.
 
+For the current operator and app-author view, start with
+[how rollouts work](../rollouts/) and the
+[managed rollout walkthrough](../../guides/managed-rollout/).
+
 ## Decision and scope
 
 Kayra remains one package, pinned by the fleet and released as a unit. The fleet

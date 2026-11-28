@@ -87,6 +87,19 @@ session open; **Close session** disconnects it. A reload reconnects to an open
 session and replays its output. Input requests are sent in order and are not
 stored separately; output, including anything echoed by the shell, is recorded.
 
+## Follow a managed rollout
+
+For an opted-in Swarm app, open **Deployment** on the app page. Compare the
+requested commit with the verified active commit, then read the rollout phase
+and required action. The runtime health panel reports current tasks separately.
+For example, a failed candidate can leave the previous release healthy.
+
+Check **Migration step** before taking an audited recovery action. If an
+incompatible migration invalidated the last known good release, the rollback
+eligibility field explains why a repair needs a forward deployment. Use the
+[managed rollout walkthrough](../../guides/managed-rollout/#what-to-do-when-it-stalls)
+to decide what evidence to collect.
+
 ## Who gets in
 
 It listens on 127.0.0.1 only. The URL it prints carries a token made for this

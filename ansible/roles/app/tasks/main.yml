@@ -111,6 +111,10 @@
         secrets: "{{ secret_keys }}"
       configuration: "{{ dict(config_keys | zip(config_keys | map('extract', app_config | default({})))) }}"
       secrets: "{{ dict(secret_keys | zip(secret_keys | map('extract', app_secret_values))) }}"
+  register: managed_registration
+  changed_when: >-
+    managed_registration.rc == 0 and
+    (app_recreation is defined or (managed_registration.stdout | from_json).status == 'verified')
   no_log: true
   become: true
   when: app.runtime | default('compose') == 'swarm' and not ansible_check_mode

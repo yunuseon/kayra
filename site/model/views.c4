@@ -4,6 +4,7 @@ views {
     description 'The operator uses local kayra to run a fleet; developers push apps, and the platform server builds and serves them.'
     include *
     exclude visitor
+    exclude plannedDelivery
   }
 
   view clients of kayra {
@@ -14,6 +15,7 @@ views {
     include localProgram
     include agent
     include kayra.core ->
+    exclude plannedDelivery
   }
 
   view platform of platform {
@@ -40,5 +42,197 @@ views {
     platform.deployer -> platform.appContainers 'compose policy, then docker compose up --wait'
     visitor -> platform.traefik 'https://www.<domain>'
     platform.traefik -> platform.appContainers 'routes to the new release'
+  }
+  view deliveryBoundaries of plannedDelivery {
+    title 'Application delivery boundaries'
+    description 'Typed interfaces inside the existing privileged process, alongside the isolated builder.'
+    include *
+    include kayra.core ->
+    style element.tag = #untrusted {
+      color amber
+    }
+  }
+
+  dynamic view proposedDeployment {
+    title 'Deployment and promotion'
+    description 'Validate untrusted inputs, reserve capacity and persist intent before touching owned workloads. Promotion follows verified readiness.'
+    autoLayout TopBottom
+    kayra.core -> plannedDelivery.trusted.platform 'registration, grants and deploy request'
+    plannedDelivery.trusted.platform -> plannedDelivery.trusted.coordinator 'lifecycle command and grants'
+    plannedDelivery.trusted.coordinator -> plannedDelivery.builder 'prepare exact commit as an immutable bundle'
+    plannedDelivery.trusted.coordinator -> plannedDelivery.trusted.journal 'validate and persist plan, admission and intent'
+    plannedDelivery.trusted.coordinator -> plannedDelivery.trusted.adapter 'run ordered admitted migration steps'
+    plannedDelivery.trusted.adapter -> plannedDelivery.workload 'execute app commands and normalized status probes'
+    plannedDelivery.trusted.coordinator -> plannedDelivery.trusted.journal 'retain fenced migration evidence or hold for resolution'
+    plannedDelivery.trusted.coordinator -> plannedDelivery.trusted.journal 'persist bounded HTTP handoff after every migration is applied'
+    plannedDelivery.trusted.coordinator -> plannedDelivery.trusted.adapter 'reconcile plan under absolute deadline'
+    plannedDelivery.trusted.adapter -> plannedDelivery.workload 'update owned services and check readiness'
+    plannedDelivery.trusted.coordinator -> plannedDelivery.trusted.journal 'promote only after convergence and checks'
+    plannedDelivery.trusted.coordinator -> plannedDelivery.trusted.projection 'publish verified active release'
+  }
+
+  dynamic view proposedRecovery {
+    title 'Restart recovery'
+    description 'A new exclusive writer uses persisted intent and runtime observations; ambiguity blocks for an audited decision.'
+    autoLayout TopBottom
+    plannedDelivery.trusted.coordinator -> plannedDelivery.trusted.journal 'load intent, action identity and original deadline'
+    plannedDelivery.trusted.coordinator -> plannedDelivery.trusted.adapter 'observe existing operation, owned objects and current host authority'
+    plannedDelivery.trusted.adapter -> plannedDelivery.workload 'inspect migration and workload state'
+    plannedDelivery.trusted.coordinator -> plannedDelivery.trusted.projection 'publish outcome or intervention required'
+    operator -> plannedDelivery.trusted.platform 'resolve a named blocked run and step'
+    plannedDelivery.trusted.platform -> plannedDelivery.trusted.coordinator 'validated run/step assertion with transport-derived actor'
+    plannedDelivery.trusted.coordinator -> plannedDelivery.trusted.journal 'atomically retain audit and parent transition under original deadline'
+    operator -> plannedDelivery.trusted.platform 'request separately bounded cleanup for an unfenced attempt'
+    plannedDelivery.trusted.platform -> plannedDelivery.trusted.coordinator 'transport-authenticated cleanup identity and reason'
+    plannedDelivery.trusted.coordinator -> plannedDelivery.trusted.journal 'persist cleanup authority and exact target before effects'
+    plannedDelivery.trusted.coordinator -> plannedDelivery.trusted.adapter 'fence owned attempt; no application Start authority'
+    plannedDelivery.trusted.adapter -> plannedDelivery.workload 'remove exact container and reserve inert name'
+    plannedDelivery.trusted.coordinator -> plannedDelivery.trusted.journal 'retain cleanup proof without altering original execution evidence'
+  }
+
+  dynamic view managedCheckRecovery {
+    title 'Interrupted consumer check recovery'
+    description 'Physical check cessation precedes compatible restoration under the original deadline.'
+    autoLayout TopBottom
+    plannedDelivery.trusted.coordinator -> plannedDelivery.trusted.journal 'read accepted source, pinned check targets and original recovery deadline'
+    plannedDelivery.trusted.coordinator -> plannedDelivery.trusted.journal 'persist check cessation intent before workload effects'
+    plannedDelivery.trusted.coordinator -> plannedDelivery.trusted.adapter 'stop and scrub exact owned consumer services'
+    plannedDelivery.trusted.adapter -> plannedDelivery.workload 'gracefully stop containers; retain dependencies and data'
+    plannedDelivery.trusted.coordinator -> plannedDelivery.trusted.adapter 'inspect each original check container after service scrub'
+    plannedDelivery.trusted.coordinator -> plannedDelivery.trusted.journal 'retain stopped or absent proof, or hold without releasing capacity'
+    plannedDelivery.trusted.coordinator -> plannedDelivery.trusted.adapter 'restore compatible services only after every pinned check ceased'
+    plannedDelivery.trusted.coordinator -> plannedDelivery.trusted.projection 'publish cessation, restoration and verification progress separately from outcome'
+  }
+
+  dynamic view proposedCancellation {
+    title 'Preparation cancellation'
+    description 'Known prefix outcomes and fenced jobs permit cancellation; ambiguity stays held without release promotion.'
+    autoLayout TopBottom
+    operator -> plannedDelivery.trusted.platform 'cancel a named deployment request'
+    plannedDelivery.trusted.platform -> plannedDelivery.trusted.coordinator 'validated cancellation command'
+    plannedDelivery.trusted.coordinator -> plannedDelivery.trusted.journal 'persist intent before stopping future migration starts'
+    plannedDelivery.trusted.coordinator -> plannedDelivery.trusted.adapter 'fence current job under original authority'
+    plannedDelivery.trusted.adapter -> plannedDelivery.workload 'stop exact owned job; run only declared recovery probe'
+    plannedDelivery.trusted.coordinator -> plannedDelivery.trusted.journal 'record known prefix proof or hold ambiguous outcome'
+    plannedDelivery.trusted.coordinator -> plannedDelivery.trusted.projection 'publish cancelling, held or cancelled and unchanged active release'
+  }
+
+  dynamic view proposedHandoffExpiry {
+    title 'Expired prepared release'
+    description 'A ready preparation without an HTTP child fails under its original deadline; applied data and the previous release remain.'
+    autoLayout TopBottom
+    plannedDelivery.trusted.coordinator -> plannedDelivery.trusted.journal 'read original HTTP deadline and settled migration prefix'
+    plannedDelivery.trusted.coordinator -> plannedDelivery.trusted.journal 'persist failure and settle ticket before releasing candidate reservation'
+    plannedDelivery.trusted.coordinator -> plannedDelivery.trusted.projection 'publish known migration outcomes and preserved active release'
+  }
+
+  dynamic view proposedMaintenance {
+    title 'Maintenance deployment'
+    description 'App declaration and fleet grant permit expected downtime; retained dependencies stay available for migrations.'
+    autoLayout TopBottom
+    kayra.core -> plannedDelivery.trusted.platform 'maintenance grant and request'
+    plannedDelivery.trusted.platform -> plannedDelivery.trusted.coordinator 'authorized maintenance command'
+    plannedDelivery.trusted.coordinator -> plannedDelivery.trusted.journal 'record plan, admission and intent'
+    plannedDelivery.trusted.coordinator -> plannedDelivery.trusted.adapter 'quiesce consumers; retain dependencies'
+    plannedDelivery.trusted.adapter -> plannedDelivery.workload 'run admitted migrations, then start consumers'
+    plannedDelivery.trusted.coordinator -> plannedDelivery.trusted.adapter 'verify workloads and required checks'
+    plannedDelivery.trusted.coordinator -> plannedDelivery.trusted.projection 'report downtime and verified outcome'
+  }
+
+  dynamic view proposedRemoval {
+    title 'Application removal'
+    description 'Removal fences deployments and retains volumes; purge is a separate guarded operation.'
+    autoLayout TopBottom
+    kayra.core -> plannedDelivery.trusted.platform 'request removal'
+    plannedDelivery.trusted.platform -> plannedDelivery.trusted.coordinator 'lifecycle remove command'
+    plannedDelivery.trusted.coordinator -> plannedDelivery.trusted.journal 'fence deploys and persist removal intent'
+    plannedDelivery.trusted.coordinator -> plannedDelivery.trusted.adapter 'settle work and remove owned workloads'
+    plannedDelivery.trusted.adapter -> plannedDelivery.workload 'retain volumes and ownership'
+    plannedDelivery.trusted.coordinator -> plannedDelivery.trusted.journal 'preserve ownership tombstone'
+    plannedDelivery.trusted.coordinator -> plannedDelivery.trusted.projection 'publish removal outcome'
+  }
+
+  dynamic view fleetReconciliation {
+    title 'From fleet files to a verified server'
+    autoLayout LeftRight
+    operator -> fleet 'review server declarations, settings and encrypted inputs'
+    operator -> kayra.cli 'validate or preview the plan'
+    kayra.cli -> kayra.core 'load the pinned Kayra package and fleet'
+    kayra.core -> fleet 'resolve the target and validate its inputs'
+    kayra.core -> hetzner 'provision the machine when requested'
+    kayra.core -> platform 'apply host configuration and register applications'
+    kayra.core -> platform 'verify the resulting routes and runtime health'
+  }
+
+  dynamic view staffRequest {
+    title 'A browser request to the runs page'
+    autoLayout LeftRight
+    operator -> platform.traefik 'open deploy.<domain> over HTTPS'
+    platform.traefik -> platform.authelia 'ask whether the session may access the staff page'
+    platform.authelia -> operator 'prompt for sign-in when authorization is missing'
+    operator -> platform.traefik 'return with a valid session'
+    platform.traefik -> platform.builder 'forward the authorized runs-page request'
+  }
+
+  dynamic view appRequest {
+    title 'A visitor request to an application'
+    autoLayout LeftRight
+    visitor -> platform.traefik 'open the application hostname over HTTPS'
+    platform.traefik -> platform.appContainers 'forward to the admitted route'
+    platform.appContainers -> visitor 'apply application-owned authentication and return the response'
+  }
+
+  dynamic view buildBoundary {
+    title 'How an image crosses the build boundary'
+    autoLayout LeftRight
+    platform.deployer -> platform.builder 'request the selected commit'
+    platform.builder -> appRepo 'check out application sources'
+    platform.builder -> platform.buildkit 'submit the application Dockerfile and build context'
+    platform.buildkit -> platform.registry 'push content-addressed images'
+    platform.builder -> platform.deployer 'return the bundle as untrusted data'
+    platform.deployer -> platform.registry 'retrieve admitted images'
+    platform.deployer -> platform.appContainers 'apply the validated workload with app inputs'
+  }
+
+  dynamic view admissionGate {
+    title 'A request becomes an admitted rollout'
+    autoLayout LeftRight
+    plannedDelivery.trusted.platform -> plannedDelivery.trusted.coordinator 'supply current registration, capability and budget grants'
+    plannedDelivery.trusted.coordinator -> plannedDelivery.builder 'read retained build and exact image references'
+    plannedDelivery.trusted.coordinator -> plannedDelivery.trusted.journal 'record accepted plan, capacity reservation and deadlines'
+    plannedDelivery.trusted.coordinator -> plannedDelivery.trusted.adapter 'dispatch the first recorded workload action'
+  }
+
+  dynamic view rollingReplacement {
+    title 'Rolling HTTP replacement'
+    autoLayout LeftRight
+    visitor -> platform.traefik 'send requests throughout the rollout'
+    platform.traefik -> plannedDelivery.workload 'serve through the Swarm service VIP'
+    plannedDelivery.trusted.coordinator -> plannedDelivery.trusted.adapter 'request a start-first service update'
+    plannedDelivery.trusted.adapter -> plannedDelivery.workload 'start the candidate and wait for its health check'
+    platform.traefik -> plannedDelivery.workload 'reach the ready candidate through the same VIP'
+    plannedDelivery.trusted.coordinator -> plannedDelivery.trusted.projection 'publish the verified release after convergence and checks'
+  }
+
+  dynamic view ambiguousMigration {
+    title 'Recovering a migration with an uncertain result'
+    autoLayout LeftRight
+    plannedDelivery.trusted.coordinator -> plannedDelivery.trusted.journal 'reopen the same step and recorded attempt'
+    plannedDelivery.trusted.coordinator -> plannedDelivery.trusted.adapter 'inspect the existing one-shot container'
+    plannedDelivery.trusted.adapter -> plannedDelivery.workload 'run the declared probe when its recovery policy permits'
+    plannedDelivery.trusted.coordinator -> plannedDelivery.trusted.projection 'show required action if the outcome remains unknown'
+    operator -> plannedDelivery.trusted.platform 'resolve the exact run and step using independent evidence'
+    plannedDelivery.trusted.platform -> plannedDelivery.trusted.coordinator 'submit the audited outcome'
+    plannedDelivery.trusted.coordinator -> plannedDelivery.trusted.journal 'record the decision before continuing'
+  }
+
+  dynamic view releaseEvidence {
+    title 'Why runtime health and active release are separate'
+    autoLayout LeftRight
+    plannedDelivery.trusted.coordinator -> plannedDelivery.trusted.journal 'read the requested version and previously verified release'
+    plannedDelivery.trusted.coordinator -> plannedDelivery.trusted.adapter 'observe current tasks and await readiness and checks'
+    plannedDelivery.trusted.coordinator -> plannedDelivery.trusted.journal 'record promotion after verification succeeds'
+    plannedDelivery.trusted.coordinator -> plannedDelivery.trusted.projection 'publish operation outcome and release identity'
+    plannedDelivery.trusted.platform -> plannedDelivery.trusted.projection 'read lifecycle evidence alongside current runtime health'
   }
 }

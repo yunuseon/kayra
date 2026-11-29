@@ -3,10 +3,13 @@ title: The app contract
 description: What an app provides to run on kayra, and what it may not do.
 ---
 
-What an app has to provide to run on the platform, and what it may not do.
-An app is **data**: a manifest, compose files and Dockerfiles. It contains no
-pipeline, no deployment scripts and no server configuration — the platform
-supplies all of that, the same way for every app.
+An app provides its manifest, Compose files and Dockerfiles. Kayra owns the
+build and deployment pipeline. The app owns its readiness checks, migrations
+and the compatibility rules its consumers need.
+
+This page describes the default Compose path. Managed Swarm uses the same
+app description with additional rollout declarations and an exact-commit
+request. See [how rollouts work](../rollouts/).
 
 ## What happens when you push
 
@@ -232,7 +235,19 @@ of them report healthy, and fails if one does not within three minutes.
 
 ## Databases and migrations
 
-Run migrations when the service that owns the database starts. Keep them
-additive (add columns and tables; drop them only one release after the code
-stopped using them) — a rollback runs the previous release's code against the
-current schema.
+For Compose, run migrations when the service that owns them starts. Keep
+schema changes compatible with the versions you may restore. A rollback runs
+previous code against the database's current schema.
+
+For example, to replace a field without cutting off rollback:
+
+| Release | Schema and application behavior |
+| --- | --- |
+| Expand | Add the new optional field and keep the old field. Update readers to tolerate both. |
+| Migrate | Backfill the new field and have consumers read and write the new representation while maintaining old-release compatibility. |
+| Contract | Remove the old field once all supported releases, workers and readers have stopped using it. |
+
+Managed Swarm can run declared, ordered migration steps from app images and
+recover them using app-supplied evidence. When releases cannot safely share
+the schema, declare maintenance and request the corresponding fleet grant.
+Follow the [managed rollout walkthrough](../../guides/managed-rollout/).

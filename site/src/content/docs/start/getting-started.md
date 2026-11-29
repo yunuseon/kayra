@@ -5,8 +5,10 @@ sidebar:
   order: 1
 ---
 
-kayra is `0.x`: in production on its author's own servers, and the fleet format
-may still change between releases. Expect to read the code.
+Start with a disposable Multipass server and a fleet checkout. You'll validate
+the fleet, bring up one platform server, then check that its routes and apps
+work. Kayra is `0.x`, so pin an exact version and review changes before
+upgrading a fleet.
 
 ## Install
 
@@ -43,11 +45,14 @@ since the server runs what that release copies to it, on every server.
 
 ```bash
 kayra doctor              # tools, age keys, what is still missing
+kayra validate shop-test  # check fleet and available app inputs
+kayra up shop-test --dry-run
 kayra up shop-test        # provision, set up the host, register the apps
+kayra verify shop-test    # platform health, TLS and app routes
 kayra status              # every server and whether a machine exists
 ```
 
 Every command can print its plan instead of running it: `--dry-run`.
 
-Next: [the fleet](../../concepts/fleet/) — what goes into a server's folder —
-and [the app contract](../../concepts/app-contract/).
+Follow a [fleet change](../../guides/change-a-fleet/) or prepare your first
+app with [the app contract](../../concepts/app-contract/).

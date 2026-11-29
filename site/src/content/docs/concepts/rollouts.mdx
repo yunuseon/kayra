@@ -1,0 +1,112 @@
+---
+title: How rollouts work
+description: Follow an experimental Swarm release from admission to traffic, then trace what happens when a step fails.
+sidebar:
+  order: 4
+---
+import { Aside, TabItem, Tabs } from "@astrojs/starlight/components";
+import { LikeC4View } from "likec4:react";
+import RoutingComparison from "../../../components/RoutingComparison.astro";
+
+Say your shop adds a `display_name` column. The deployer can wait for the new
+web process to be ready, but only the app can say whether the old process can
+keep writing to the expanded schema. That decision belongs in the app's rollout
+declaration. The fleet chooses which runtime can honor it and how much capacity
+it can use.
+
+<Aside type="note" title="Which path am I on?">
+  Compose is the default. This page describes experimental managed Swarm
+  rollouts, which require an enabled single-node host and a new registration
+  with `runtime: swarm`.
+</Aside>
+
+## Choose when consumers can overlap
+
+<Tabs>
+  <TabItem label="Rolling">
+    Use rolling when both releases can safely use the database and shared inputs.
+    The app declares mixed-version and rollback compatibility. HTTP replacement
+    starts the candidate first and uses service VIP routing. A stop-first worker
+    finishes shutting down before its successor starts. An app-coordinated
+    singleton can start on standby and supplies a handoff completion check.
+
+    **Example:** add an optional column, deploy readers and writers that tolerate
+    both formats, then remove the old field in a later release after the
+    rollback horizon has moved.
+
+    <LikeC4View viewId="rollingReplacement" client:only="react" />
+  </TabItem>
+  <TabItem label="Maintenance">
+    Use maintenance when the old and new consumers cannot safely coexist. The
+    app declares it and the fleet grants it. Kayra quiesces consumers, keeps
+    retained dependencies available to migrations, and verifies the new
+    consumers before promoting the release. Expect a period of downtime.
+
+    **Example:** change an incompatible data representation while all readers
+    and writers are stopped. If that change invalidates the prior release,
+    repair forward with an exact commit that understands the current data.
+
+    <LikeC4View viewId="proposedMaintenance" client:only="react" />
+  </TabItem>
+</Tabs>
+
+## Before anything starts
+
+The builder retains a bundle for the exact commit. The coordinator checks its
+declarations again against the registration, host capabilities and grants. A
+rolling update may need room for the old task, the candidate and recovery at
+different points. Budget for that peak rather than sizing grants for steady
+state. Admission reserves capacity, and scheduling still has its own deadline.
+
+<LikeC4View viewId="admissionGate" client:only="react" />
+
+## Read a deployment in progress
+
+| Evidence | What it answers |
+| --- | --- |
+| Requested or desired release | What did the operator ask Kayra to apply? |
+| Operation phase and outcome | Is the request waiting, converging, recovering, complete or held? |
+| Verified active release | Which release has the coordinator promoted after verification? |
+| Last known good | Which release last passed verification? Check rollback eligibility before restoring it. |
+| Runtime health | What are the current tasks doing? Historical failed tasks are reported separately. |
+
+For example, a candidate can fail while the previous release keeps serving.
+The operation records the failed rollout while the health view can still report
+available tasks. After an incompatible migration the old release can remain
+last known good while verified active is empty.
+
+<LikeC4View viewId="releaseEvidence" client:only="react" />
+
+## Recover an uncertain migration
+
+A managed migration runs as an individually identified one-shot container.
+Restart recovery checks for that same container. The app can declare the step
+replay-safe or provide a probe that reports `applied`, `not-applied` or
+`unknown`. When the outcome stays unknown, Kayra holds the run. Investigate
+using the app's migration ledger or equivalent durable evidence, then resolve
+the exact run and step with a reason. Kayra never automatically runs a down
+migration.
+
+<LikeC4View viewId="ambiguousMigration" client:only="react" />
+
+## What the lab measured
+
+The standalone HTTP experiment compared Traefik's two Swarm discovery modes.
+Every service-VIP case met its criteria over three repeats. Task-address
+discovery missed the criteria for slow readiness, long requests and observer
+interruption. Kayra uses service VIPs for managed Swarm routing.
+
+<RoutingComparison />
+
+In the single-node managed HTTPS lab, the healthy, delayed-readiness,
+never-ready, long-request and coordinator-restart cases had no failed short
+requests. A candidate deliberately killed after readiness caused 93 failed
+requests and recovered in 66 seconds from the exit. That distinction matters
+when budgeting downtime. The results cover the pinned lab versions and
+single-node setup.
+
+Continue with the [operator walkthrough](../../guides/managed-rollout/) or
+read the [rollout specification](../recoverable-rollouts-rfc/). The lab records
+the exact versions, commands and pass criteria.
+[Standalone comparison](https://github.com/yunuseon/kayra/blob/290584222ef0fe956cf3a7e4d1056e4078769832/test/lab/swarm/RESULTS.md) ·
+[Managed HTTPS results](https://github.com/yunuseon/kayra/blob/290584222ef0fe956cf3a7e4d1056e4078769832/test/lab/swarm-platform/HTTP-RESULTS.md)

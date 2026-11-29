@@ -358,12 +358,90 @@ one only in a release that says so.
 `result` is `problem`, `unchecked` or `passed`: a finding's own, a server's and
 the whole run's the worst of what is under it. `hint` is what to do, or `null`.
 
+<span id="experimental-indexed-rollouts"></span>
+
+## Experimental managed rollouts
+
+For an explicitly opted-in Swarm registration, use the
+[managed rollout walkthrough](../../guides/managed-rollout/) to set up the
+host, grant capacity and define app behavior.
+
+```bash
+kayra app build SERVER APP FULL_COMMIT
+kayra app deployment prepare SERVER APP FULL_COMMIT REQUEST_UUID
+kayra app deployment status SERVER APP
+kayra app deployment health SERVER APP
+kayra app deployment pins SERVER APP
+kayra app deployment cancel SERVER APP REQUEST_UUID
+```
+
+`FULL_COMMIT` is the exact forty-character commit id. Build retains the verified
+artifact; prepare requests its rollout and returns a receipt. It does not wait
+for readiness or imply promotion. Keep the same request UUID when retrying an
+uncertain request, then read status. Managed receipts use version three and
+identify the admitted plan and its original deadline.
+The host selects the runtime and grants. These commands accept no runtime,
+resource override, migration command, secret value or deadline.
+
+`deployment health` observes current managed Swarm services through the deployment
+owner. It reports current healthy task counts separately from ignored historical
+tasks. This is runtime availability, separate from routed readiness and the
+historical active-release certificate shown by `deployment status`; reading it
+never promotes a release. API/UI operation `app.deployment.health` and MCP tool
+`app_deployment_health` expose the same read. Compose keeps its existing health
+path. Missing or unavailable Swarm observations do not fall back to Compose.
+
+`deployment pins` publishes exact image digests for active, candidate, rollback
+and unresolved plans, with complete-plan and workload identities. It includes
+last-known-good references, excludes resolved secret values and fails if a
+required immutable description is missing or corrupt. API/UI operation
+`app.deployment.pins` and MCP tool `app_deployment_pins` expose the same read.
+The snapshot sets `gcSafe: false`: it does not inventory live Docker attachments,
+legacy Compose history or unresolved builds. Existing build pins remain a
+separate export; this command never enables destructive registry GC.
+
+The experimental status, health and pin operations are read-only queries:
+HTTP returns their validated projections directly, and MCP publishes matching
+output schemas. CLI command output is unchanged. The app page's **Deployment**
+tab shows requested/desired releases, the certified active and last-known-good
+release, operation phase, recovery and required action separately from current
+service health. Health from another registration incarnation is withheld until
+refresh. A failed rollout remains failed when the previous release is healthy;
+reading the view cannot promote it. Legacy Compose history stays uncertified.
+See [how rollouts work](../../concepts/rollouts/) for how to read these fields
+during HTTP replacement, maintenance and recovery.
+
+Use the exact release record or operation ID returned by status and history
+for these commands:
+
+```bash
+kayra app deployment restore SERVER APP RELEASE_RECORD REQUEST_UUID
+kayra app migration resolve SERVER APP RUN STEP applied --reason REASON
+kayra app deployment forward SERVER APP BLOCKED_RUN_UUID FULL_COMMIT REQUEST_UUID --reason REASON
+kayra app deployment recreate SERVER APP REMOVAL_UUID REQUEST_UUID --reason REASON
+```
+
+- **Restore** selects a verified compatible release and reuses its recorded
+  plan and image digests.
+- **Resolve** records an evidence-backed migration decision for the named run
+  and step. The allowed decisions are `applied` and `not-applied`.
+- **Forward** requests an exact repair commit for a held maintenance operation.
+  Resolve ambiguous migration outcomes first.
+- **Recreate** restores an explicitly removed managed registration with its
+  retained volumes. It requires the original registration inputs, retained
+  image digests and detached volumes before purge.
+
+The API and UI expose `app.build` and `app.deployment.prepare`; MCP tools are
+`app_build` and `app_deployment_prepare`. All use the same validated input and
+server lifecycle interface. Existing Compose applications keep their current
+deployment commands. Use `kayra apps` to register applications.
+
 ## When to run what
 
 | Changed | Run |
 |---|---|
 | Host settings (`defaults.yml`, `vars.yml`, `secrets.yml`) | `kayra setup <server>` |
 | App values (`apps/<app>.yml`, `apps/<app>.secrets.yml`), or an app's secrets, config or a new route host in `app.yml` | `kayra apps <server>` |
-| App code or compose files | nothing — push; the next deploy takes them from the commit |
+| App code or compose files | Compose deploys a push to its registered ref. Managed Swarm uses build and prepare for an exact commit. |
 | A new kayra version in `package.json` | `npm ci`, then `kayra deploy <server>` per server — a new version may change the app role, which `setup` alone does not run |
 | Everything (a fresh server) | `kayra up <server>` |

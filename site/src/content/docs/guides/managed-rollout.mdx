@@ -1,0 +1,126 @@
+---
+title: Run a managed rollout
+description: Opt an existing lab host into Swarm, release an exact commit and read the result.
+sidebar:
+  order: 1
+---
+import { Aside, Steps, Tabs, TabItem } from "@astrojs/starlight/components";
+import { LikeC4View } from "likec4:react";
+
+Use a disposable single-node platform host and a fresh application
+registration. Start with an app whose container already serves a readiness
+endpoint. This example uses the name `shop`, one service called `web`, and
+the fleet host `shop-test`. Use the version of Kayra that contains managed
+rollouts.
+
+<Steps>
+
+1. **Enable the host and grant a budget.** In the host's `vars.yml`, set
+   `managed_swarm_rollouts: true` and an `experimental_swarm` profile with
+   `enabled: true`. Fill in `advertise_address` with the lab VM's address,
+   total `memory_bytes` and `cpu_millicores`, and
+   `platform_memory_bytes` and `platform_cpu_millicores` for standing
+   platform overhead. Size these values for the actual host.
+
+   Add the new app to `server.yml` with its real repository, ref and path.
+   Add these fields to its entry if the workload and its recovery peak fit
+   the example grant:
+
+   ```yaml
+   runtime: swarm
+   grants:
+     memory_bytes: 536870912
+     cpu_millicores: 1000
+     maintenance: false
+   ```
+
+2. **Describe how the app can roll.** Keep your existing Compose resources,
+   health check and shutdown settings. Declare each long-running service in
+   `app.yml`. For a single stateless HTTP service that allows overlap:
+
+   ```yaml
+   rollout:
+     strategy: rolling
+     mixed_version_compatible: true
+     rollback_compatible: true
+     services:
+       web: {role: http, overlap: allowed}
+   ```
+
+   Declare a route to the actual service port and use a `check` path that
+   reports readiness. In Compose, set CPU and memory limits and reservations
+   under `deploy.resources`, add a working container `healthcheck`, and set
+   `stop_grace_period: 30s`. Test the endpoint and graceful shutdown with
+   both versions before relying on the declarations.
+
+3. **Preview, configure the host and register.** Run these commands from the fleet.
+   Review the plan output before applying it.
+
+   ```bash
+   kayra validate shop-test
+   kayra plan shop-test
+   kayra setup shop-test
+   kayra apps shop-test
+   ```
+
+4. **Build and request an exact release.** Set `COMMIT` to a pushed
+   forty-character commit. Generate `REQUEST` once and keep it with your run
+   notes.
+
+   ```bash
+   REQUEST="$(uuidgen | tr '[:upper:]' '[:lower:]')"
+   kayra app build shop-test shop "$COMMIT"
+   kayra app deployment prepare shop-test shop "$COMMIT" "$REQUEST"
+   kayra app deployment status shop-test shop
+   kayra app deployment health shop-test shop
+   ```
+
+5. **Verify the result.** Read status until the operation completes. Check
+   that the verified active commit matches the request, then visit the app's
+   route and run `kayra verify shop-test`. To test replacement, push another
+   exact commit and use a new request UUID for that release.
+
+</Steps>
+
+<Aside title="The submit command returned before the app changed">
+  Prepare returns an acceptance receipt. The coordinator can continue after
+  your client exits. If the response was lost, read status and retry an
+  uncertain submission with the original request UUID.
+</Aside>
+
+## What to do when it stalls
+
+<Tabs>
+  <TabItem label="Waiting for capacity">
+    Read the phase and admission deadline in status. Verify that the host
+    and app grants cover the candidate, existing services and recovery
+    during overlap. Read the reported admission reason before changing a budget.
+  </TabItem>
+  <TabItem label="Candidate failed">
+    Compare the operation outcome, verified active commit and runtime health.
+    A healthy task can belong to the previous release. Check the app's
+    health command, routed check path, startup time and resource limits.
+  </TabItem>
+  <TabItem label="Migration held">
+    Read the exact run and step. Consult the app's durable evidence before
+    deciding the outcome. When you can establish that it applied:
+
+    ```bash
+    kayra app migration resolve shop-test shop "$RUN" "$STEP" applied \
+      --reason "Verified the step in the application migration ledger"
+    ```
+
+    For an incompatible maintenance change, use reviewed forward recovery
+    after resolving the migration outcome. See the [CLI reference](../../reference/cli/#experimental-managed-rollouts).
+  </TabItem>
+</Tabs>
+
+## Retire the lab registration
+
+Removing the app from the fleet and reconciling registrations stops its owned
+workloads and retains data. Purge is a separate destructive operation.
+Check retained volume ownership and attachments before deciding to purge.
+The current experimental implementation has no supported resume command
+for a purge that enters `held` after acceptance.
+
+<LikeC4View viewId="proposedRemoval" client:only="react" />

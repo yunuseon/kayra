@@ -1,0 +1,66 @@
+---
+title: Change a fleet safely
+description: Follow a host setting, an app input or a release to the command that applies it and the evidence that verifies it.
+sidebar:
+  order: 2
+---
+import { Aside, Tabs, TabItem } from "@astrojs/starlight/components";
+import { LikeC4View } from "likec4:react";
+
+A customer wants three changes for `shop-test`. They need a host-level
+setting, a new application config value and an updated shop release.
+Each change has a different owner and apply command. Start from the fleet
+repository so Kayra uses the fleet's pinned package.
+
+## Match the command to the change
+
+<Tabs>
+  <TabItem label="Host setting">
+    Edit the host's `vars.yml` for a non-secret override or its SOPS-encrypted
+    `secrets.yml` for a secret. Preview host reconciliation with
+    `kayra plan shop-test`, apply it with `kayra setup shop-test`, then
+    verify the platform with `kayra verify shop-test`.
+  </TabItem>
+  <TabItem label="Application input">
+    Declare the key in the app's `app.yml`. Put its value in the fleet's
+    `apps/shop.yml` for configuration or `app_secrets.shop` in
+    `secrets.yml` for a secret. Run `kayra validate shop-test` and
+    `kayra apps shop-test`. For Compose, registration changes can redeploy
+    the already-running release with its updated inputs. For managed Swarm,
+    use an explicit release request to apply the new input generation.
+  </TabItem>
+  <TabItem label="Application release">
+    Keep the fleet registration in place. For Compose, push to the registered
+    ref or request a deployment with `kayra app deploy shop-test shop`.
+    For managed Swarm, build and prepare the exact commit with a request UUID.
+    Check the app route and the corresponding run or managed deployment status.
+  </TabItem>
+  <TabItem label="Kayra version">
+    Update the pinned dev dependency and lockfile, then run `npm ci`. Apply
+    the new version to one server at a time with `kayra deploy shop-test`,
+    which includes setup, registration and platform verification.
+  </TabItem>
+</Tabs>
+
+<LikeC4View viewId="fleetReconciliation" client:only="react" />
+
+<Aside title="Two ways to preview">
+  `kayra plan shop-test` runs the provisioning plan and host checks when
+  applicable. Adding `--dry-run` to a command prints Kayra's execution plan
+  without running its effects.
+</Aside>
+
+## Read failures at the right layer
+
+| What you observe | Where to look first |
+| --- | --- |
+| Fleet validation reports a problem | The named server file or app manifest, then the setting's schema |
+| OpenTofu proposes replacing the machine unexpectedly | The target server's infrastructure plan and imported state |
+| Setup succeeds but the app hostname fails | DNS or local hosts entry, TLS certificate, then the admitted route and service port |
+| Build succeeds but Compose deployment fails | The run's admission and startup output, then the container's health check |
+| Swarm shows healthy tasks with a failed operation | The verified active commit and the failed request's outcome |
+
+Use [the fleet model](../../concepts/fleet/) to locate configuration and
+[the app contract](../../concepts/app-contract/) to locate workload inputs.
+Follow a managed release through the
+[rollout walkthrough](../managed-rollout/).

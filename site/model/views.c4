@@ -5,6 +5,7 @@ views {
     include *
     exclude visitor
     exclude plannedDelivery
+    exclude plannedRunner, runnerTarget
   }
 
   view clients of kayra {
@@ -16,6 +17,13 @@ views {
     include agent
     include kayra.core ->
     exclude plannedDelivery
+    exclude plannedRunner, runnerTarget
+  }
+
+  view infrastructureRunner {
+    title 'Proposed optional infrastructure runner'
+    description 'The operator core shares the operation and guards with local execution. The runner owns execution and receipts; app rollout stays on the platform.'
+    include kayra.core, plannedRunner, fleet, runnerTarget
   }
 
   view platform of platform {

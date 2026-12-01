@@ -142,6 +142,16 @@ model {
   plannedDelivery.trusted.adapter -> plannedDelivery.workload 'reconciles owned workloads'
   operator -> plannedDelivery.trusted.platform 'audited recovery decision'
 
+  plannedRunner = external 'Optional infrastructure runner' {
+    description 'Proposed: authorized plan and setup jobs, pinned revisions and retained results'
+  }
+  runnerTarget = external 'Managed host' {
+    description 'Proposed runner target: verifies the runner identity and limits host privileges'
+  }
+  kayra.core -> plannedRunner 'named operation and exact revisions; job receipt and logs'
+  plannedRunner -> fleet 'reads the approved fleet revision'
+  plannedRunner -> runnerTarget 'Ansible over authenticated SSH'
+
   // Operating the fleet
   operator -> fleet 'edits, through PRs'
   operator -> kayra.cli 'kayra up / setup / apps / app deploy'

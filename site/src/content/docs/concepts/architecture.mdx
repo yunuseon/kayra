@@ -46,6 +46,14 @@ The API contract follows the fleet's pinned kayra version and lives under
 See the [CLI](../../reference/cli/), [web interface](../../reference/web-ui/)
 and [local API reference](../../reference/api/) for each client.
 
+## Optional infrastructure execution
+
+The [runner RFC](../infrastructure-runner-rfc/) proposes running infrastructure
+jobs on a separate machine. It separates the operator-to-runner job contract
+from the runner-to-host transport. Local execution stays the default.
+
+<LikeC4View viewId="infrastructureRunner" client:only="react" />
+
 ## Inside a platform server
 
 Amber marks where app code runs: the builder, BuildKit and the apps

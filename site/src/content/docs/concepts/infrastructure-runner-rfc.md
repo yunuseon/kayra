@@ -69,7 +69,10 @@ carry no resolved secrets.
 
 - Accept an authorized request at most once per fleet and UUID. Reuse with the
   same inputs returns the original job. Reuse with changed inputs is refused.
-  Authenticate and authorize before returning a stored receipt or logs.
+  Authenticate and authorize before returning a stored receipt or logs. A
+  matching request can recover its receipt after its original approval
+  expires. Expiry still prevents new admission or execution. A duplicate
+  lookup never extends an approval.
 - Serialize privileged execution per target, including across provider
   restarts and job retries. Once a setup is admitted, the operator uses the
   runner for changes to that target. The pilot has no shared lock with local
@@ -109,3 +112,23 @@ and an interrupted setup. A second authorized setup against the same lab
 revision should show zero changes. If a provider can only satisfy the read
 and preview cases, it remains a plan-only adapter. A public HTTPS runner
 API, if needed, would be a separately versioned interface.
+
+## CI lab findings
+
+An isolated Forgejo lab ran the named `plan` job. A reader could retrieve
+logs and was refused dispatch. The original request could be recovered
+after a dropped dispatch response. A repeated dispatch created a second CI
+run, which reused the first receipt without executing Ansible again.
+
+The lab also ran a `setup` job gated by a separate signing key. An absent
+valid signature, changed approval bytes, mismatched request identity, and
+expired approval all prevented admission. Killing the worker after the
+first observed change left a partial apply. The authenticated replay
+recovered the original receipt as interrupted, and the runner held further
+applies while that outcome remained unresolved.
+
+Forgejo provided the dispatch, run records, and logs. The lab job enforced
+the signed approval and owned its durable receipt and target hold. The
+experiment used a single worker, a single synthetic target, and a dedicated
+lab signing key. It leaves production reviewer policy, multi-runner
+coordination, and an audited hold-resolution workflow for subsequent work.

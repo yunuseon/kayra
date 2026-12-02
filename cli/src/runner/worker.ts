@@ -25,9 +25,8 @@ type Store = ReturnType<typeof openInfrastructureJobs>;
 const execute = promisify(execFile);
 const checkCheckout = async (directory: string, commit: string) => {
   const cleanGit = { PATH: process.env["PATH"], LANG: "C", GIT_CONFIG_NOSYSTEM: "1", GIT_CONFIG_GLOBAL: "/dev/null" };
-  const git = (args: readonly string[]) => execute("git", args, { cwd: directory, timeout: 10_000, env: cleanGit });
-  const result = await git(["rev-parse", "HEAD"]);
-  if (result.stdout.trim() !== commit || (await git(["status", "--porcelain"])).stdout.trim() !== "") {
+  const git = async (args: readonly string[]) => (await execute("git", args, { cwd: directory, timeout: 10_000, env: cleanGit })).stdout.trim();
+  if (await git(["rev-parse", "HEAD"]) !== commit || await git(["status", "--porcelain"]) !== "") {
     throw new Error("Trusted checkout is dirty or does not match the recorded revision");
   }
 };
@@ -43,7 +42,7 @@ const checkHostPin = async (config: Worker, request: InfrastructureJobRequest) =
       inventory.user === undefined || inventory.key === undefined) {
     throw new Error("The lab requires a home target with static SSH inventory and no OpenTofu state");
   }
-  const hostKey = inventory.port === 22 ? inventory.host : `[${inventory.host}]:${String(inventory.port)}`;
+  const hostKey = inventory.port === "22" ? inventory.host : `[${inventory.host}]:${String(inventory.port)}`;
   await execute("ssh-keygen", ["-F", hostKey, "-f", join(config.home, ".ssh", "known_hosts")], { timeout: 5000 })
     .catch(() => { throw new Error("The target has no pinned SSH host key"); });
 };

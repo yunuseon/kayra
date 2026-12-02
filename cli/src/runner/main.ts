@@ -54,6 +54,7 @@ const run = async (args: readonly string[]) => {
     const run = await forgejo(config.provider, process.env["KAYRA_FORGEJO_TOKEN"] ?? "").read(id);
     const receipt = await work(store, worker, run);
     console.log(JSON.stringify(receipt));
+    // eslint-disable-next-line functional/immutable-data -- return the job outcome to the workflow
     process.exitCode = receipt.state === "succeeded" ? 0 : 1;
   } finally { store.close(); }
 };
@@ -62,5 +63,6 @@ await run(process.argv.slice(3)).catch((error: unknown) => {
   const message = error instanceof z.ZodError ? "Invalid runner configuration or Forgejo run data" :
     error instanceof Error ? error.message : "Runner operation failed";
   console.error(`kayra runner: ${message}`);
+  // eslint-disable-next-line functional/immutable-data -- preserve the CLI failure after printing
   process.exitCode = 1;
 });

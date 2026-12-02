@@ -22,26 +22,26 @@ const record = {
     repository: { full_name: "fleet/lab" }, inputs: { request_id: request.requestId, request: JSON.stringify(request) } }),
 } as const;
 
-test("Forgejo authenticates the workflow scope and correlates the original request", async () => {
-  const calls: string[] = [];
-  const runner = forgejo(provider, "test-token", (path, options) => {
-    // eslint-disable-next-line functional/immutable-data -- retain the observed requests for verification
-    calls.push(String(path));
+test("Forgejo authenticates the workflow scope and correlates the original request", async (t) => {
+  const fetcher = t.mock.fn<typeof fetch>((path, options) => {
+    const endpoint = typeof path === "string" ? path : path instanceof URL ? path.href : path.url;
     const headers = new Headers(options?.headers);
     assert.equal(headers.get("authorization"), "token test-token");
     assert.equal(options?.redirect, "error");
     if (options?.method === "POST") {
-      assert.deepEqual(JSON.parse(String(options.body)), { ref: provider.ref,
+      assert.ok(typeof options.body === "string");
+      assert.deepEqual(JSON.parse(options.body), { ref: provider.ref,
         inputs: { request_id: request.requestId, request: JSON.stringify(request) } });
       return Promise.resolve(new Response(null, { status: 204 }));
     }
-    const result = String(path).includes("?") ? { workflow_runs: [record] } : record;
+    const result = endpoint.includes("?") ? { workflow_runs: [record] } : record;
     return Promise.resolve(Response.json(result));
   });
+  const runner = forgejo(provider, "test-token", fetcher);
   await runner.submit(request);
   assert.equal((await runner.read(45)).actor, "forgejo:12");
   assert.deepEqual((await runner.status(request.requestId)).map((item) => item.url), ["https://forge.example.test/fleet/lab/actions/runs/17"]);
-  assert.equal(calls.length, 3);
+  assert.equal(fetcher.mock.callCount(), 3);
   assert.throws(() => forgejo({ ...provider, url: "http://forge.example.test" }, "test-token"), /requires HTTPS/);
   const tampered = forgejo(provider, "test-token", () => Promise.resolve(Response.json({ ...record, commit_sha: "e".repeat(40) })));
   await assert.rejects(tampered.read(45), /pinned workflow/);

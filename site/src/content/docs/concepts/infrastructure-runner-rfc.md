@@ -157,5 +157,8 @@ hold with an evidence reference. The audit keeps the interruption and
 resolution separately and preserves the original outcome. A preview is
 available on a held target once there is no active job.
 
-The custody foundation provides no network listener, execution adapter,
-or fleet configuration entry. Local execution stays the default.
+The custody store is independent of the transport. The
+[Forgejo plan lab](../../guides/forgejo-runner-lab/) connects it to a
+dedicated CI workflow and exposes submission, status, and receipt commands.
+It accepts pinned lab previews. Setup and hold resolution through a CI
+provider remain subsequent integration work. Local execution stays the default.

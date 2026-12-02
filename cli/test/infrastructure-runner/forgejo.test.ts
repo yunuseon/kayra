@@ -28,7 +28,7 @@ test("Forgejo authenticates the workflow scope and correlates the original reque
     const headers = new Headers(options?.headers);
     assert.equal(headers.get("authorization"), "token test-token");
     assert.equal(options?.redirect, "error");
-    if (options?.method === "POST") {
+    if (options.method === "POST") {
       assert.ok(typeof options.body === "string");
       assert.deepEqual(JSON.parse(options.body), { ref: provider.ref,
         inputs: { request_id: request.requestId, request: JSON.stringify(request) } });

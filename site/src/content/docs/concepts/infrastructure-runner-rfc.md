@@ -130,5 +130,32 @@ applies while that outcome remained unresolved.
 Forgejo provided the dispatch, run records, and logs. The lab job enforced
 the signed approval and owned its durable receipt and target hold. The
 experiment used a single worker, a single synthetic target, and a dedicated
-lab signing key. It leaves production reviewer policy, multi-runner
-coordination, and an audited hold-resolution workflow for subsequent work.
+lab signing key. The lab results inform the runner custody implementation below.
+
+## Runner custody foundation
+
+A coordinator-owned SQLite database admits jobs, arbitrates claims from
+competing workers, and records target holds. It uses local durable storage
+for one fleet. The coordinator owns a private directory and initializes the
+database explicitly. Opening missing state fails so a restart cannot
+silently forget a hold. Workers on separate machines would need to call the same
+coordinator through a trusted adapter. Independent databases and shared
+network filesystem copies cannot coordinate ownership.
+
+The policy grants preview, apply, review, execution, inspection, and hold
+resolution separately per target. By default, a setup requester cannot
+approve their own request. Verified approval evidence comes from a trusted
+adapter and binds both principals and the immutable request to the fleet.
+Queued jobs must begin within five minutes and before approval expiry. A
+worker starts only after receiving an exclusive grant in a committed
+transaction. An expired or revoked unstarted job releases capacity.
+
+An authorized interruption records evidence for the existing worker. A
+failed or interrupted setup holds the target. An inspector who has verified
+that the previous job cannot still make changes can clear that specific
+hold with an evidence reference. The audit keeps the interruption and
+resolution separately and preserves the original outcome. A preview is
+available on a held target once there is no active job.
+
+The custody foundation provides no network listener, execution adapter,
+or fleet configuration entry. Local execution stays the default.

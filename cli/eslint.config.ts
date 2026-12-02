@@ -6,7 +6,7 @@ import tseslint from "typescript-eslint";
 // Types taken as ReadonlyDeep wherever they sit: inside another (readonly Setting[], a Record of
 // Operation) or in an inferred return, which ignoreTypePattern never reaches (it skips a type only where it is named).
 // Setting and Operation hold Zod schemas: immutable once built, but classes the rule cannot see into.
-const serverImplementations = ["**/deployer/**", ...["deployment", "runtime", "platform", "builder", "composition"].map((boundary) => `**/server/${boundary}/**`)];
+const serverImplementations = ["**/deployer/**", ...["deployment", "runtime", "platform", "builder", "composition", "infrastructure-runner"].map((boundary) => `**/server/${boundary}/**`)];
 
 const immutableHere = [
   { type: { from: "file", name: "Setting" }, to: "ReadonlyDeep" },
@@ -150,14 +150,14 @@ export default defineConfig(
     // Platform code consumes public facts and commands, never coordinator internals.
     files: ["src/server/platform/**/*.ts"],
     rules: {
-      "no-restricted-imports": ["error", { patterns: [{ group: ["**/deployer/**", "**/deployment/**", "**/composition/**", "**/runtime/**", "**/core/**", "**/clients/**"], message: "Platform code must use published contracts and commands, not component internals." }] }],
+      "no-restricted-imports": ["error", { patterns: [{ group: ["**/deployer/**", "**/infrastructure-runner/**", "**/deployment/**", "**/composition/**", "**/runtime/**", "**/core/**", "**/clients/**"], message: "Platform code must use published contracts and commands, not component internals." }] }],
     },
   },
   {
     // Builder code does not choose or invoke workload runtime adapters.
     files: ["src/server/builder/**/*.ts"],
     rules: {
-      "no-restricted-imports": ["error", { patterns: [{ group: ["**/runtime/**", "**/composition/**", "**/deployer/runs/**", "**/deployer/app.ts", "**/deployer/app.js", "**/deployer/build/compose.ts", "**/deployer/build/compose.js"], message: "Builders produce bundles; workload runtime operations belong to adapters." }] }],
+      "no-restricted-imports": ["error", { patterns: [{ group: ["**/runtime/**", "**/infrastructure-runner/**", "**/composition/**", "**/deployer/runs/**", "**/deployer/app.ts", "**/deployer/app.js", "**/deployer/build/compose.ts", "**/deployer/build/compose.js"], message: "Builders produce bundles; workload runtime operations belong to adapters." }] }],
       "no-restricted-syntax": ["error", { selector: "ImportExpression", message: "Builders must use statically checked imports." }],
     },
   },
@@ -165,7 +165,7 @@ export default defineConfig(
     // Runtime adapters consume normalized inputs, not policy or other components' internals.
     files: ["src/server/runtime/**/*.ts"],
     rules: {
-      "no-restricted-imports": ["error", { patterns: [{ group: ["**/deployer/**", "**/deployment/**", "**/platform/**", "**/builder/**", "**/composition/**", "**/core/**", "**/clients/**"], message: "Runtime adapters must use normalized inputs rather than other components' internals." }] }],
+      "no-restricted-imports": ["error", { patterns: [{ group: ["**/deployer/**", "**/infrastructure-runner/**", "**/deployment/**", "**/platform/**", "**/builder/**", "**/composition/**", "**/core/**", "**/clients/**"], message: "Runtime adapters must use normalized inputs rather than other components' internals." }] }],
     },
   },
   {
@@ -178,7 +178,7 @@ export default defineConfig(
           { name, message: "Use a typed runtime port." },
           { name: `node:${name}`, message: "Use a typed runtime port." },
         ]),
-        patterns: [{ group: ["**/deployer/**", "**/builder/**", "**/platform/**", "**/runtime/**", "**/composition/**", "**/core/**", "**/clients/**"], message: "Use a typed port or shared contract rather than component internals." }],
+        patterns: [{ group: ["**/deployer/**", "**/infrastructure-runner/**", "**/builder/**", "**/platform/**", "**/runtime/**", "**/composition/**", "**/core/**", "**/clients/**"], message: "Use a typed port or shared contract rather than component internals." }],
       }],
       "no-restricted-syntax": ["error",
         { selector: "ImportExpression", message: "Coordinator imports must be statically checked." },
@@ -189,6 +189,19 @@ export default defineConfig(
       "no-restricted-properties": ["error", ...["getBuiltinModule", "binding", "_linkedBinding", "dlopen", "mainModule"].map((property) => ({
         object: "process", property, message: "Use a typed port and statically checked imports.",
       }))],
+    },
+  },
+  {
+    files: ["src/server/infrastructure-runner/**/*.ts"],
+    rules: {
+      "no-restricted-imports": ["error", {
+        paths: ["node:child_process", "child_process", "node:http", "http", "node:https", "https", "node:net", "net"].map((name) =>
+          ({ name, message: "Runner custody cannot perform transport or execution effects." })),
+        patterns: [{ group: ["**/deployment/**", "**/deployer/**", "**/builder/**", "**/platform/**", "**/runtime/**", "**/composition/**", "**/core/**", "**/clients/**"],
+          message: "The infrastructure runner owns job custody and shares contracts." }],
+      }],
+      "no-restricted-globals": ["error", { name: "fetch", message: "Use a trusted transport adapter outside runner custody." }],
+      "no-restricted-syntax": ["error", { selector: "ImportExpression", message: "Runner imports must be statically checked." }],
     },
   },
   {

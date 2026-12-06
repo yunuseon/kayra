@@ -30,7 +30,7 @@ const run = async (args: readonly string[]) => {
     }
     const request = parseInfrastructureJobRequest(readJson(z.string().parse(value)));
     if (!request.ok) throw new Error(request.error);
-    if (!config.provider.lab || request.value.engine.kind !== "source") throw new Error("This experiment requires a lab source request");
+    if (!config.provider.lab) throw new Error("This experiment requires an explicitly enabled lab provider");
     // Make the stable identity visible even when the response is lost.
     console.error(`Request ${request.value.requestId}`);
     await provider.submit(request.value);
@@ -40,7 +40,7 @@ const run = async (args: readonly string[]) => {
   if (action !== "init" && action !== "work" && action !== "receipt") throw new Error(help);
   const worker = config.worker;
   if (worker === undefined || !config.provider.lab) throw new Error("This experiment requires an explicitly enabled lab worker");
-  const store = openInfrastructureJobs(worker.database, { fleet: worker.fleet, grants: worker.grants, allowLabSource: true },
+  const store = openInfrastructureJobs(worker.database, { fleet: worker.fleet, grants: worker.grants, allowLabSource: "kayraCommit" in worker },
     Date.now, action === "init" ? "initialize" : "existing");
   try {
     if (action === "init") { console.log("Runner state initialized"); return; }

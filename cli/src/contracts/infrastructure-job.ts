@@ -5,8 +5,11 @@ const commit = z.string().regex(/^[a-f0-9]{40}$/);
 const time = z.number().int().positive().max(Number.MAX_SAFE_INTEGER);
 const identity = z.string().min(1).max(128).regex(/^[A-Za-z0-9][A-Za-z0-9:._/@-]*$/);
 
+export const infrastructureReleaseSchema = z.strictObject({ kind: z.literal("release"),
+  version: z.string().regex(/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/), sha256: z.string().regex(/^[a-f0-9]{64}$/) }).readonly();
+
 const engine = z.discriminatedUnion("kind", [
-  z.strictObject({ kind: z.literal("release"), version: z.string().regex(/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/), sha256: z.string().regex(/^[a-f0-9]{64}$/) }).readonly(),
+  infrastructureReleaseSchema,
   z.strictObject({ kind: z.literal("source"), commit }).readonly(),
 ]);
 

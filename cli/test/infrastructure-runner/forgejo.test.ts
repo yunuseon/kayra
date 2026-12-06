@@ -1,9 +1,12 @@
 import { strict as assert } from "node:assert";
-import { mkdtempSync, rmSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { forgejo, providerSchema } from "../../src/runner/forgejo.ts";
+import { withVerifiedRelease } from "../../src/runner/release.ts";
 import { work, workerSchema } from "../../src/runner/worker.ts";
 import { openInfrastructureJobs } from "../../src/server/infrastructure-runner/job-store.ts";
 
@@ -69,5 +72,27 @@ test("worker reads authenticated input and executes a stable plan at most once",
   assert.deepEqual(await work(store, config, { ...run, id: 46 }, prepare, execute), result);
   await assert.rejects(work(store, config, { ...run, actor: "forgejo:999" }, prepare, execute), /outside the runner grant/);
   await assert.rejects(work(store, config, { ...run, request: { ...request, fleetCommit: "e".repeat(40) } }, prepare, execute), /pinned fleet/);
+  assert.equal(execute.mock.callCount(), 1);
+});
+
+test("the release worker runs the packaged entry only after checking the bytes and version", async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "kayra-forgejo-release-"));
+  t.after(() => { rmSync(dir, { recursive: true, force: true }); });
+  const target = join(dir, "package", "cli", "dist");
+  mkdirSync(target, { recursive: true });
+  writeFileSync(join(target, "main.js"), "fixture");
+  writeFileSync(join(dir, "package", "package.json"), JSON.stringify({ name: "@yunuseon/kayra", version: "1.2.3" }));
+  const archive = join(dir, "kayra.tgz");
+  execFileSync("tar", ["-czf", archive, "-C", dir, "package"]);
+  const engine = { kind: "release", version: "1.2.3", sha256: createHash("sha256").update(readFileSync(archive)).digest("hex") } as const;
+  const execute = t.mock.fn((entry: string) => {
+    assert.equal(readFileSync(entry, "utf8"), "fixture");
+    return Promise.resolve(entry);
+  });
+  const entry = await withVerifiedRelease(engine, archive, dir, execute);
+  assert.equal(existsSync(entry), false);
+  await assert.rejects(withVerifiedRelease({ ...engine, version: "1.2.4" }, archive, dir, execute), /version/);
+  writeFileSync(archive, "replaced");
+  await assert.rejects(withVerifiedRelease(engine, archive, dir, execute), /SHA-256/);
   assert.equal(execute.mock.callCount(), 1);
 });

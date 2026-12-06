@@ -18,6 +18,7 @@ version="$(cd "${work}/fleet" && node "$kayra" --version)"
 expected="$(node -p "require('${here}/package.json').version")"
 [ "$version" = "$expected" ] || { echo "✗ the packed kayra says ${version}, not ${expected}" >&2; exit 1; }
 (cd "${work}/fleet" && node "$kayra" --help >/dev/null)
+(cd "${work}/fleet" && node "$kayra" runner --help) | grep 'kayra runner work' >/dev/null
 
 (cd "${work}/fleet" && exec node "$kayra" serve --ui --api --no-open --port 0 > "${work}/ui.out" 2>&1) &
 ui=$!

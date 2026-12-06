@@ -4,8 +4,8 @@ description: Dispatch a pinned Kayra plan to a dedicated Forgejo Actions lab run
 ---
 
 This experiment runs `kayra plan` from a dedicated Linux worker. It uses a
-trusted Kayra source checkout, a pinned fleet checkout containing a disposable
-home target, and a private Forgejo workflow repository. The host needs a static
+trusted Kayra source checkout or verified npm tarball, a pinned fleet checkout
+containing a disposable home target, and a private Forgejo workflow repository. The host needs a static
 SSH inventory and no OpenTofu state. Local `kayra plan` and `kayra setup` are
 still available. The Forgejo adapter currently supports previews.
 
@@ -89,6 +89,21 @@ jobs:
 `kayra` in the workflow must be the trusted installation on the worker.
 The worker reads `FORGEJO_RUN_ID` and fetches the request from Forgejo.
 The workflow does not place request inputs into shell commands.
+
+## Run a packaged preview
+
+Stage the Kayra npm tarball on the worker, then obtain its SHA-256 from the
+trusted artifact you intend to run. Provision a separate `node_modules` tree for
+that package and keep it outside the fleet and workflow checkouts. The worker
+uses the provisioned dependencies without installing packages during a job.
+
+Replace `kayraDirectory` and `kayraCommit` in the worker config with
+`artifact` (absolute tarball path), `dependencies` (absolute path to the
+trusted `node_modules`), and `release` (an object with `kind: "release"`,
+`version`, and `sha256`). Use the same release object as the request's
+`engine`. Keep the lab opt-in, fleet pin, and target restrictions.
+The worker verifies the tarball digest and package version before starting the
+job, then runs the compiled CLI from a private extraction.
 
 ## Submit and inspect
 

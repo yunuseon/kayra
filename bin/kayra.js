@@ -24,6 +24,7 @@ const pinned = pinnedDir !== undefined && existsSync(pinnedDir) ? realpathSync(p
 if (pinned !== self) {
   await import(pathToFileURL(join(pinned, "bin", "kayra.js")).href);
 } else {
-  const source = join(self, "cli", "src", "main.ts");
-  await import(pathToFileURL(existsSync(source) ? source : join(self, "cli", "dist", "main.js")).href);
+  const entry = process.argv[2] === "runner" ? "runner/main" : "main";
+  const source = join(self, "cli", "src", entry + ".ts");
+  await import(pathToFileURL(existsSync(source) ? source : join(self, "cli", "dist", entry + ".js")).href);
 }

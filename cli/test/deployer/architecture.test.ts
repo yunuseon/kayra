@@ -65,10 +65,17 @@ test("components cannot import the composition root back into their decision log
 
 test("clients use published contracts rather than server implementation modules", async () => {
   for (const [client, file] of [["cli", "terminal.ts"], ["api", "api.ts"], ["ui", "opener.ts"], ["mcp", "server.ts"], ["wire", "contract.ts"]] as const) {
-    for (const boundary of ["composition", "deployment", "platform", "runtime", "builder"]) {
+    for (const boundary of ["composition", "deployment", "platform", "runtime", "builder", "infrastructure-runner"]) {
       await refused(`src/clients/${client}/${file}`, `import "../../server/${boundary}/example.ts";`);
     }
   }
   const [sdk] = await eslint.lintText('import { serveStdio } from "@modelcontextprotocol/server/stdio";', { filePath: "src/clients/mcp/server.ts" });
   ok(sdk !== undefined && !sdk.messages.some((message) => message.ruleId === "no-restricted-imports"));
+});
+
+test("infrastructure runner custody is independent of app deployment and transports", async () => {
+  await refused("src/server/infrastructure-runner/job-store.ts", 'import "../deployment/journal.ts";');
+  await refused("src/server/infrastructure-runner/job-store.ts", 'import "../../core/operations/catalog.ts";');
+  await refused("src/server/infrastructure-runner/job-store.ts", 'import { spawn } from "node:child_process";');
+  await refused("src/server/deployment/journal.ts", 'import "../infrastructure-runner/job-store.ts";');
 });

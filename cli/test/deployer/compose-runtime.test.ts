@@ -30,12 +30,16 @@ test("Compose adapter starts the same app files with platform routes", async () 
 });
 
 test("Compose restart observation treats running and restarting containers as present", async () => {
-  const result = await composeProjectRunning(request.app, (argv, options) => {
-    deepStrictEqual(argv, ["docker", "ps", "-q", "--filter", "label=com.docker.compose.project=shop", "--filter", "status=running", "--filter", "status=restarting"]);
-    deepStrictEqual(options, { cwd: "/", env: {}, capture: true, timeoutMs: 30_000 });
-    return Promise.resolve({ code: 0, stdout: "container-id\n" });
-  });
-  strictEqual(result, true);
+  // The app's own project, or either of its copies', even stopped: a copy is never started unasked.
+  for (const project of ["shop", "shop_blue", "shop_green"]) {
+    const result = await composeProjectRunning(request.app, (argv, options) => {
+      const asked = argv[4]?.replace("label=com.docker.compose.project=", "");
+      deepStrictEqual(argv, ["docker", "ps", "-q", "--filter", `label=com.docker.compose.project=${String(asked)}`, ...(asked === "shop" ? ["--filter", "status=running", "--filter", "status=restarting"] : ["-a"])]);
+      deepStrictEqual(options, { cwd: "/", env: {}, capture: true, timeoutMs: 30_000 });
+      return Promise.resolve({ code: 0, stdout: asked === project ? "container-id\n" : "" });
+    });
+    strictEqual(result, true);
+  }
 });
 
 test("Compose restart observation restores only after a successful empty result", async () => {

@@ -21,6 +21,7 @@ case "$*" in
         fi
         exit "${DOWN_EXIT:-0}"
         ;;
+    'compose -p '*'_blue down --remove-orphans --volumes'|'compose -p '*'_green down --remove-orphans --volumes') ;;
     'compose -p a-0- down --remove-orphans')
         test ! -e "$PLATFORM/apps/a-0-.json" || exit 92
         ;;
@@ -34,6 +35,7 @@ case "$*" in
 esac
 STUB
 chmod +x "$tmp/stubs/docker"
+copies() { printf 'compose -p %s_blue down --remove-orphans --volumes\ncompose -p %s_green down --remove-orphans --volumes\n%s' "$1" "$1" "$2"; }
 export PATH="$tmp/stubs:$PATH"
 
 fixture() {
@@ -47,6 +49,9 @@ fixture() {
     : > "$PLATFORM/app-secrets/shop/secret"
     : > "$PLATFORM/runs/shop/run"
     : > "$PLATFORM/releases/shop/release"
+    mkdir -p "$PLATFORM/traefik/dynamic"
+    : > "$PLATFORM/traefik/dynamic/app_shop.yml"
+    : > "$PLATFORM/traefik/dynamic/app_shop-two.yml"
     : > "$PLATFORM/data/shop/.env"
     : > "$PLATFORM/data/other/keep"
     : > "$CALLS"
@@ -61,7 +66,9 @@ test ! -e "$PLATFORM/runs/shop"
 test ! -e "$PLATFORM/releases/shop"
 test ! -e "$PLATFORM/data/shop"
 test -e "$PLATFORM/data/other/keep"
-test "$(cat "$CALLS")" = 'compose -p shop down --remove-orphans'
+test ! -e "$PLATFORM/traefik/dynamic/app_shop.yml"
+test -e "$PLATFORM/traefik/dynamic/app_shop-two.yml"
+test "$(cat "$CALLS")" = "$(copies shop 'compose -p shop down --remove-orphans')"
 echo '  ✓ removal unregisters before stopping Compose, retains volumes and leaves unrelated files'
 
 fixture invalid-names
@@ -91,7 +98,7 @@ bash "$PLATFORM/bin/app-remove" a-0- > "$PLATFORM/output"
 bash "$PLATFORM/bin/app-purge" a-0- > "$PLATFORM/output"
 PLATFORM_DIR="$PLATFORM" bash "$PLATFORM/bin/app-restore" a-0- > "$PLATFORM/output"
 test "$(cat "$PLATFORM/output")" = 'never deployed'
-test "$(cat "$CALLS")" = $'compose -p a-0- down --remove-orphans\nvolume ls -q --filter label=com.docker.compose.project=a-0-'
+test "$(cat "$CALLS")" = "$(copies a-0- $'compose -p a-0- down --remove-orphans\nvolume ls -q --filter label=com.docker.compose.project=a-0-')"
 echo '  ✓ valid names with digits and trailing dashes retain existing behavior'
 
 fixture stop-failure
@@ -109,7 +116,7 @@ if bash "$PLATFORM/bin/app-purge" shop > "$PLATFORM/output" 2>&1; then
     exit 1
 fi
 grep -q 'removal of shop is incomplete' "$PLATFORM/output"
-test "$(cat "$CALLS")" = 'compose -p shop down --remove-orphans'
+test "$(cat "$CALLS")" = "$(copies shop 'compose -p shop down --remove-orphans')"
 bash "$PLATFORM/bin/app-remove" shop > "$PLATFORM/output"
 test ! -e "$PLATFORM/removing/shop.json"
 bash "$PLATFORM/bin/app-purge" shop > "$PLATFORM/output"

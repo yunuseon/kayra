@@ -1,0 +1,5 @@
+# expect: no routes: there is nothing to switch
+# blue_green: {"services":{"worker":"copied"}}
+# routes: []
+services:
+  worker: {image: web, mem_limit: 64m}

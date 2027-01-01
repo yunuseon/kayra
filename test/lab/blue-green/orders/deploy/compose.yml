@@ -1,0 +1,26 @@
+x-app: &app
+  image: ${WEB_IMAGE:?}
+  environment:
+    PGHOST: db
+    PGUSER: postgres
+    PGPASSWORD: ${DATABASE_PASSWORD:?required}
+  mem_limit: 128m
+services:
+  db:
+    image: ${DB_IMAGE:?}
+    environment:
+      POSTGRES_PASSWORD: ${DATABASE_PASSWORD:?required}
+    healthcheck: {test: [CMD, pg_isready, -h, 127.0.0.1, -U, postgres], interval: 2s, start_period: 60s, start_interval: 500ms}
+    volumes: ["data:/var/lib/postgresql/data"]
+    mem_limit: 256m
+  migrate:
+    <<: *app
+    command: [node, migrate.mjs]
+    restart: "no"
+    depends_on: {db: {condition: service_healthy}}
+  web:
+    <<: *app
+    healthcheck: {test: [CMD, wget, -qO-, "http://127.0.0.1:8080/healthz"], interval: 2s, start_period: 60s, start_interval: 500ms}
+    depends_on: {db: {condition: service_healthy}, migrate: {condition: service_completed_successfully}}
+volumes:
+  data:

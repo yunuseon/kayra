@@ -1,0 +1,6 @@
+# expect: service worker: has no route: list it
+# blue_green: {}
+# routes: [{"host":"www","service":"web","port":3000}]
+services:
+  web: {image: web, mem_limit: 64m, healthcheck: {test: [CMD, "true"]}}
+  worker: {image: web, mem_limit: 64m}

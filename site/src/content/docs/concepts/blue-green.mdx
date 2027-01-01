@@ -1,0 +1,115 @@
+---
+title: Deploying without a gap
+description: How an app opts in to blue/green deploys, what it promises by doing so, and what kayra refuses.
+sidebar:
+  order: 3
+---
+import { LikeC4View } from "likec4:react";
+
+By default a deploy replaces an app's containers in place: the old ones stop,
+the new ones start, and for the seconds between nobody answers. An app can
+opt in to **blue/green** instead. The next release starts as a second copy
+beside the live one, is tried while visitors still use the old copy, and takes
+over once it answers.
+
+```yaml
+# app.yml
+blue_green: {}
+```
+
+That is all for an app whose services all have a route and a healthcheck, and
+keep nothing on disk. Any other service has to be placed:
+
+```yaml
+blue_green:
+  services:
+    db: stable         # one, shared by both copies
+    worker: single     # in the copy, but never two at once
+    cache: copied      # two at once is fine
+```
+
+| A service is | Runs | For |
+|---|---|---|
+| `copied` | once in each copy, so twice during a deploy | everything with a route (the default there), a one-off migration, a cache it can lose |
+| `stable` | once, in the app's own project; a deploy leaves it alone unless it changed | a database, anything with a volume |
+| `single` | in the copy, started once the old copy is gone | a worker or a scheduler that must not run twice |
+
+Only the app can know what may run twice, so kayra does not guess: a service
+without a route that is not listed is refused, before anything starts.
+
+## What a deploy does
+
+<LikeC4View viewId="blueGreenSwitch" client:only="react" />
+
+1. The images are built and the compose files checked, as for every app.
+2. `stable` services start, or are updated in place if they changed.
+3. The new copy starts, and its healthchecks must pass.
+4. The deployer asks every route of the new copy through Traefik, with a
+   secret header only that run knows. Visitors still reach the old copy.
+5. Traefik's file for the app is replaced, and the deployer waits until every
+   route answers from the new copy.
+6. The old copy gets 30 seconds to finish its requests, and is removed. Then
+   `single` services start.
+
+If anything fails before step 5, the new copy is removed and **the old one
+never stopped answering**. Its last 50 log lines are in the run's log.
+
+`kayra app rollback` works the same way: the earlier release starts as the
+next copy, so going back has no gap either.
+
+## What your app promises
+
+Kayra can check how the services are arranged, not what the code does. By
+opting in you promise that:
+
+- **The old release works after the new one's migrations.** They run while the
+  old copy serves. Add columns with defaults first, remove them a release
+  later; see [databases and migrations](../app-contract/#databases-and-migrations).
+- **Two copies may run at once.** Sessions, locks and uploads live in a stable
+  service or outside the app, not in one container's memory or disk.
+- **Requests finish within 30 seconds**, or the client can retry. A WebSocket
+  is cut when its copy goes, and has to reconnect.
+
+For a release that cannot keep the first promise, say so in that commit:
+
+```yaml
+blue_green:
+  services: {db: stable}
+  overlap: false
+```
+
+The old copy then stops before the new one starts, so the app is away for as
+long as the new one needs. If that release fails, the old one is **not**
+started again: its code may not be able to live with what the migration
+did. The run says so; deploy a fix, or the old commit if you know it is safe.
+Remove `overlap: false` in the next commit.
+
+## What is refused
+
+`kayra app check` refuses the same before a push:
+
+- a service without a route that is not listed, or a listed one that does not exist;
+- a routed service that is not `copied`, or that has neither a healthcheck nor
+  a route with a `check`;
+- a volume on a service that is not `stable`;
+- a `stable` service that depends on one that is not, or a `copied` one that
+  depends on a `single` one;
+- networks with fixed addresses, and external ones;
+- an app without routes.
+
+On the server, a deploy is also refused when the memory limits of a second
+copy do not fit into what is available.
+
+## Names inside the app
+
+Each copy has networks of its own, where its services keep their names: `api`
+is always the same copy's `api`. Where a copy meets a stable service, it is
+known there as `api-blue` or `api-green`, so a stable service cannot address a
+copied one by its plain name.
+
+## Opting in and out
+
+The first release with `blue_green` takes over from the containers of the
+in-place deploys without a gap. Volumes stay where they are. Removing
+`blue_green` again, or rolling back to a release from before it, replaces the
+app in place, with the usual gap.

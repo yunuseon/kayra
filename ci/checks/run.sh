@@ -109,6 +109,7 @@ platform_tofu_test() {
     return "$ok"
 }
 
+blue_green_policy() { COMPOSE=docker-compose bash "$E/ci/tests/blue-green-policy/run.sh"; }
 compose_policy() { COMPOSE=docker-compose bash "$E/ci/tests/compose-policy/run.sh"; }
 verify_cases() { bash "$E/ci/tests/verify/run.sh"; }
 monitor_cases() { bash "$E/ci/tests/monitor/run.sh"; }
@@ -323,6 +324,7 @@ if [ "$platform" = true ]; then
     check platform:tofu-fmt platform_tofu_fmt
     check platform:tofu-test platform_tofu_test
     check platform:compose-policy compose_policy
+    check platform:blue-green-policy blue_green_policy
     check platform:verify verify_cases
     check platform:monitor monitor_cases
     check platform:app-restore app_restore_cases

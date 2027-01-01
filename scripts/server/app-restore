@@ -14,7 +14,7 @@
 #
 # Installed by the platform role at <platform_dir>/bin; run by the app role
 # after it registers the app. Run as root. Prints what it did on its last line:
-# "never deployed", "runs", "restored <sha>" or "redeployed <sha>".
+# "never deployed", "runs", "down since a failed release: …", "restored <sha>" or "redeployed <sha>".
 # =============================================================================
 set -euo pipefail
 
@@ -47,7 +47,16 @@ if [ -z "$live" ]; then
     exit 0
 fi
 
-running="$(docker ps -q --filter "label=com.docker.compose.project=${app}" --filter status=running --filter status=restarting)"
+# Docker starts a blue/green app's live copy again itself. One that stays
+# stopped was stopped for a release (overlap: false) that then failed: its code
+# may not live with what that release did to the data, so nobody starts it unasked.
+copies="$(for color in blue green; do docker ps -a --filter "label=com.docker.compose.project=${app}_${color}" --format '{{.State}}'; done)"
+if [ -n "$copies" ] && ! grep -qE 'running|restarting' <<< "$copies"; then
+    echo "down since a failed release: deploy a fixed commit"
+    exit 0
+fi
+
+running="$(docker ps -q --filter "label=com.docker.compose.project=${app}" --filter status=running --filter status=restarting)${copies}"
 if [ -n "$running" ] && [ "$changed" = false ]; then
     echo "runs"
     exit 0

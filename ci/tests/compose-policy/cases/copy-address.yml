@@ -1,0 +1,5 @@
+# expect: service web.blue.shop.kayra.internal: names under .kayra.internal are the platform's
+services:
+  web.blue.shop.kayra.internal:
+    image: nginx
+    mem_limit: 64m

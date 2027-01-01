@@ -1,0 +1,5 @@
+# expect: service db: listed, but not in the compose files
+# blue_green: {"services":{"db":"stable"}}
+# routes: [{"host":"www","service":"web","port":3000}]
+services:
+  web: {image: web, mem_limit: 64m, healthcheck: {test: [CMD, "true"]}}

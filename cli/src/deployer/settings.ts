@@ -14,6 +14,7 @@ export type Settings = {
   readonly builder: string;
   readonly domain: string;
   readonly policyScript: string;
+  readonly blueGreenPolicyScript: string;
   readonly gcScript: string;
   readonly renovateImage: string;
   readonly renovate: Cron | undefined;
@@ -50,6 +51,7 @@ export const settings = (env: NodeJS.ProcessEnv) => {
     builder: env["BUILDER_URL"] ?? "http://builder:8081",
     domain: env["DOMAIN"] ?? "localhost",
     policyScript: join(scripts, "compose-policy.sh"),
+    blueGreenPolicyScript: join(scripts, "blue-green-policy.sh"),
     gcScript: join(scripts, "registry-gc.sh"),
     renovateImage: env["RENOVATE_IMAGE"] ?? "",
     renovate: env["PLATFORM_RENOVATE"] === "true" ? must(parseCron(env["RENOVATE_SCHEDULE"] ?? "0 4 * * 1")) : undefined,
@@ -63,3 +65,6 @@ export const settings = (env: NodeJS.ProcessEnv) => {
 
 /** Where runs/ is: <owner>/<id>/{meta.json,log}. */
 export const runsDir = (s: Settings) => join(s.platformDir, "runs");
+
+/** Where Traefik reads an app's copies from: one file per app, `_` keeping it apart from the platform's own. */
+export const copyRoutesPath = (s: Settings, app: string) => join(s.platformDir, "traefik", "dynamic", `app_${app}.yml`);

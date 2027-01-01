@@ -167,6 +167,7 @@ model {
   platform.buildkit -> platform.registry 'pushes images'
   platform.deployer -> platform.registry 'pulls images'
   platform.deployer -> platform.appContainers 'admits the compose files, docker compose up'
+  platform.deployer -> platform.traefik 'blue/green: writes which copy is live; asks the next one through it'
   platform.deployer -> appRepo 'commit statuses'
 
   // Traffic

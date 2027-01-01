@@ -1,0 +1,6 @@
+# expect: network default: fixed addresses
+# blue_green: {}
+# routes: [{"host":"www","service":"web","port":3000}]
+services:
+  web: {image: web, mem_limit: 64m, healthcheck: {test: [CMD, "true"]}}
+networks: {default: {ipam: {config: [{subnet: 10.9.0.0/24}]}}}

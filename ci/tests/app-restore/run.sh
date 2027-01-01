@@ -17,7 +17,7 @@ mkdir -p "${tmp}/bin"
 cat > "${tmp}/bin/docker" <<'STUB'
 #!/usr/bin/env bash
 case "$1" in
-    ps) test "${PS_EXIT:-0}" = 0 || exit "$PS_EXIT"; printf '%s' "${RUNNING:-}" ;;
+    ps) test "${PS_EXIT:-0}" = 0 || exit "$PS_EXIT"; case "$*" in *_blue*) printf '%s' "${COPY:-}" ;; *_green*) ;; *) printf '%s' "${RUNNING:-}" ;; esac ;;
     compose) echo "$*" >> "${CALLS}"; exit "${CTL_EXIT:-0}" ;;
     *) echo "unexpected docker $*" >&2; exit 99 ;;
 esac
@@ -68,6 +68,12 @@ ARGS=--changed case_ "changed, never deployed: left alone" ":" "never deployed" 
 ARGS=--changed RUNNING=0123abc CTL_EXIT=1 case_ "a redeploy whose run fails fails" \
     "mkdir -p releases/shop && touch releases/shop/20261020T100000Z-${sha_new}.env" \
     "" 1 "compose exec -T deployer kayra-deployer ctl deploy shop ${sha_new}"
+COPY=running case_ "a blue/green app's live copy runs: left alone" "mkdir -p releases/shop && touch releases/shop/20261020T100000Z-${sha_new}.env" "runs" 0 none
+ARGS=--changed COPY=running case_ "a blue/green app, changed: the live release deployed again" \
+    "mkdir -p releases/shop && touch releases/shop/20261020T100000Z-${sha_new}.env" \
+    "redeployed ${sha_new}" 0 "compose exec -T deployer kayra-deployer ctl deploy shop ${sha_new}"
+ARGS=--changed RUNNING=database COPY=exited case_ "a blue/green app down since a failed release: never started unasked" \
+    "mkdir -p releases/shop && touch releases/shop/20261020T100000Z-${sha_new}.env" "down since a failed release: deploy a fixed commit" 0 none
 ARGS=--force case_ "an unknown option is refused" ":" "Usage: app-restore <app> [--changed]" 2 none
 
 exit "$failed"

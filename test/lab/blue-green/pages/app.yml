@@ -1,0 +1,6 @@
+# The blue/green lab's app without storage: everything in it may run twice.
+name: pages
+compose: [deploy/compose.yml]
+routes:
+  - {host: www, service: web, port: 8080, check: /healthz}
+secrets: [GREETING]

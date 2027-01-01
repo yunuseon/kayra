@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { field } from "../../src/deployer/app.ts";
 import { deploy, type Effects } from "../../src/deployer/runs/run.ts";
 import { err, ok } from "../../src/lib/result.ts";
-import { commit, shop } from "./support.ts";
+import { commit, noCopies, shop } from "./support.ts";
 
 const bundle = {
   sha: commit("a"),
@@ -62,12 +62,13 @@ const world = (overrides: Partial<Effects> = {}, fail?: string): { readonly fx: 
       return Promise.resolve(200);
     },
     pause: () => Promise.resolve(),
+    copies: noCopies,
     ...overrides,
   };
   return { fx, did };
 };
 
-const site = { appsDir: "/opt/apps", policyScript: "/p/compose-policy.sh", domain: "shop.example.com" };
+const site = { appsDir: "/opt/apps", policyScript: "/p/compose-policy.sh", blueGreenPolicyScript: "/p/blue-green-policy.sh", domain: "shop.example.com" };
 
 test("a deploy: build, admission on the resolved config, up, record, readiness, statuses", async () => {
   const { fx, did } = world();

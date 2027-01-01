@@ -1,0 +1,6 @@
+# expect: service web: volume uploads: two copies would write to it
+# blue_green: {}
+# routes: [{"host":"www","service":"web","port":3000}]
+services:
+  web: {image: web, mem_limit: 64m, healthcheck: {test: [CMD, "true"]}, volumes: [uploads:/uploads]}
+volumes: {uploads: }

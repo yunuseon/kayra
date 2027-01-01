@@ -4,6 +4,7 @@ import { err, ok } from "../../lib/result.ts";
 import { field } from "../app.ts";
 import { sha, type AppName, type Sha } from "../brand.ts";
 import { typed } from "../../lib/typed.ts";
+import { parseBlueGreen, type BlueGreen } from "./blue-green.ts";
 import { parseRoutes, type Route } from "./routes.ts";
 
 /** One built artifact: the compose variable naming it and the content-addressed ref the host daemon pulls. */
@@ -24,6 +25,8 @@ export type Bundle = {
   readonly images: readonly Image[];
   readonly compose: readonly ComposeFile[];
   readonly routes: readonly Route[];
+  /** app.yml's `blue_green` at that commit; without it the app is replaced in place. */
+  readonly blueGreen?: BlueGreen;
 };
 
 const relative = (path: string) =>
@@ -67,6 +70,9 @@ export const parseBundle = (app: AppName, expected: Sha, json: unknown, registra
   if (problem !== undefined) return err(`bundle: ${problem}`);
   const routes = parseRoutes(field(json, "routes"));
   if (!routes.ok) return err(`bundle: ${routes.error}`);
+  const blueGreen = parseBlueGreen(field(json, "blue_green"));
+  if (!blueGreen.ok) return err(`bundle: ${blueGreen.error}`);
+  if (blueGreen.value !== undefined && registration !== undefined) return err("bundle: blue_green is for Compose apps");
   return ok<Bundle>({
     sha: minted.value,
     ...(rollout.value === undefined ? {} : { rollout: rollout.value }),
@@ -74,6 +80,7 @@ export const parseBundle = (app: AppName, expected: Sha, json: unknown, registra
     images: parsedImages.filter((item) => typeof item !== "string"),
     compose: parsedCompose.filter((item) => typeof item !== "string"),
     routes: routes.value,
+    ...(blueGreen.value === undefined ? {} : { blueGreen: blueGreen.value }),
   });
 };
 
@@ -85,6 +92,7 @@ export const bundleWire = (bundle: Bundle) => Object.freeze({
   ...(bundle.rollout === undefined ? {} : { rollout: bundle.rollout }),
   ...(bundle.registration === undefined ? {} : { registration: bundle.registration }),
   sha: bundle.sha, images: bundle.images, compose: bundle.compose,
+  ...(bundle.blueGreen === undefined ? {} : { blue_green: bundle.blueGreen }),
   routes: Object.freeze(bundle.routes.map((route) => Object.freeze({
     host: route.host, service: route.service, port: route.port,
     ...(route.path === undefined ? {} : { path: route.path }),

@@ -66,10 +66,10 @@ def registration_request(request):
 
 
 def legacy_objects(app):
-    label = "label=com.docker.compose.project=" + app
+    projects = (app, app + "_blue", app + "_green")
     try:
-        return any(subprocess.check_output(["docker", *command, "--filter", label], timeout=10).strip()
-                   for command in (("ps", "-aq"), ("volume", "ls", "-q")))
+        return any(subprocess.check_output(["docker", *command, "--filter", "label=com.docker.compose.project=" + project], timeout=10).strip()
+                   for project in projects for command in (("ps", "-aq"), ("volume", "ls", "-q")))
     except (OSError, subprocess.SubprocessError):
         raise storage.RegistrationError("could not check legacy Compose ownership") from None
 

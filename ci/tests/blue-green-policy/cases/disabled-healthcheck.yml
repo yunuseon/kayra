@@ -1,0 +1,5 @@
+# expect: service web: has a route, but neither a healthcheck
+# blue_green: {}
+# routes: [{"host":"www","service":"web","port":3000}]
+services:
+  web: {image: web, mem_limit: 64m, healthcheck: {disable: true}}

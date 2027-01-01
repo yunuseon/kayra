@@ -78,7 +78,6 @@
   loop:
     - "{{ apps_dir }}"
     - "{{ platform_dir }}"
-    - "{{ platform_dir }}/traefik/dynamic"
     - "{{ platform_dir }}/traefik/certs"
     - "{{ platform_dir }}/authelia/secrets"
   become: true
@@ -136,7 +135,8 @@
   when: not ansible_check_mode
   become: true
 
-# Written by the deployer (uid 1000); the builder reads runs/ for its pages.
+# Written by the deployer (uid 1000); the builder reads runs/ for its pages,
+# Traefik traefik/dynamic/ for the live copy of each blue/green app.
 - name: Create the runs and releases directories
   ansible.builtin.file:
     path: "{{ platform_dir }}/{{ item }}"
@@ -144,7 +144,7 @@
     owner: "1000"
     group: "1000"
     mode: "0755"
-  loop: [runs, releases, alerts]
+  loop: [runs, releases, alerts, traefik/dynamic]
   become: true
 
 # Private durable coordinator state; only the deployer mounts it.

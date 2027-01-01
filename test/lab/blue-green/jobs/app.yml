@@ -1,0 +1,6 @@
+# The blue/green lab's app with a background worker, of which there must never
+# be two. Until app.yml says so, kayra refuses to deploy it blue/green.
+name: jobs
+compose: [deploy/compose.yml]
+routes:
+  - {host: jobs, service: web, port: 8080}

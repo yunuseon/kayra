@@ -4,6 +4,7 @@ import type { Sha } from "../brand.ts";
 import { imagesEnv, parseBundle, type Bundle } from "../build/bundle.ts";
 import type { ComposeRuntime } from "../../server/runtime/compose.ts";
 import { describeRoutes, readinessUrl, routesOverride, type Route } from "../build/routes.ts";
+import { deployCopies, leaveCopies, type CopyEffects } from "./blue-green.ts";
 import type { Check } from "./records.ts";
 import type { Context, State } from "../forges/forge.ts";
 import { typed } from "../../lib/typed.ts";
@@ -30,10 +31,12 @@ export type Effects = {
   /** The HTTP status a GET of the URL gets through Traefik, redirects not followed; 0 if nothing answered. */
   readonly probe: (url: string) => Promise<number>;
   readonly pause: (ms: number) => Promise<void>;
+  /** What only an app with `blue_green` needs, and one that has just given it up. */
+  readonly copies: CopyEffects;
 };
 
-/** Where a run deploys: the apps' directory, the policy that admits them, the server's domain. */
-export type Site = { readonly appsDir: string; readonly policyScript: string; readonly domain: string };
+/** Where a run deploys: the apps' directory, the policies that admit them, the server's domain. */
+export type Site = { readonly appsDir: string; readonly policyScript: string; readonly blueGreenPolicyScript: string; readonly domain: string };
 
 export type Outcome = {
   readonly ok: boolean;
@@ -107,14 +110,18 @@ const deployBundle = async (app: App, bundle: Bundle, site: Site, fx: Effects) =
   if (!resolved.ok) return resolved;
   const admitted = await step(fx, "Admission: policy", () => fx.policy(app, site.policyScript, site.domain, bundle, cwd, resolved.value));
   if (!admitted.ok) return err("refused by the compose policy");
+  fx.log(`── Routes: ${describeRoutes(bundle.routes)}`);
+  const record = () => fx.record(app, bundle.sha, images);
+  if (bundle.blueGreen !== undefined) return deployCopies(app, bundle.blueGreen, bundle, resolved.value, request, site, fx, record);
   const routes = routesOverride(app.name, site.domain, bundle.routes, resolved.value);
   if (!routes.ok) return routes;
-  fx.log(`── Routes: ${describeRoutes(bundle.routes)}`);
+  const left = await leaveCopies(app, fx);
+  if (!left.ok) return left;
   await fx.writeRoutes(cwd, routes.value);
   const started = await step(fx, "Up", () => fx.runtime.up(request));
   if (!started.ok) return started;
-  await fx.record(app, bundle.sha, images);
-  return ok<string>(images);
+  await record();
+  return ok<undefined>(undefined);
 };
 
 /**

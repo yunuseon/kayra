@@ -247,7 +247,7 @@ checkout not yet cloned there. A key `app.yml` does not declare is refused.
 | Command | What it does |
 |---|---|
 | `kayra status [--offline] [--json]` | Every server: where it is, whether its SSH answers, which kayra set it up and, on a platform server, its login. See below |
-| `kayra validate [server] [--json]` | The fleet beyond its schemas: secrets, read without their key (unknown keys must be helpers `vars.yml` uses; encrypted to exactly the recipients `.sops.yaml` names), each app's `app.yml` against the fleet's values, and that each redirect leads to a host an app serves. Exits 1 on a problem |
+| `kayra validate [server] [--json]` | The fleet beyond its schemas: secrets, read without their key (those the platform's login needs are there; unknown keys must be helpers `vars.yml` uses; encrypted to exactly the recipients `.sops.yaml` names), each app's `app.yml` against the fleet's values, and that each redirect leads to a host an app serves. Exits 1 on a problem |
 | `kayra doctor` | Check that this machine can run every command on every server: tools (`sops`, and `age-plugin-se` where a key lives in the Secure Enclave), each `age_key_file`, app repositories, home servers' SSH |
 | `kayra certs <domain> [subdomain…]` | mkcert certificates for local development |
 | `kayra version`, `kayra --version` | The version of the kayra that runs: in a fleet, the one it pins. Needs no fleet |

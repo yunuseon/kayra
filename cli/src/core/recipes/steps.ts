@@ -59,6 +59,19 @@ export const latestState = (engine: Engine, server: Server) => typed<Step>({
   onFailure: "stop",
 });
 
+/**
+ * Before any playbook: without an inventory naming the server Ansible matches
+ * no hosts, does nothing and succeeds. Asked when it runs, since `up`
+ * provisions first, which writes the file.
+ */
+export const inInventory = (server: Server) => typed<Step>({
+  kind: "check",
+  label: `${server.name} is in its inventory.ini`,
+  probe: { kind: "exits-zero", argv: ["grep", "-qs", "^\\[servers", inventory(server)] },
+  hint: server.target === "home" ? "its inventory.ini needs a [servers] group" : `kayra provision ${server.name} writes it, where terraform/ gives the module's inventory_path as abspath("\${path.root}/../inventory.ini")`,
+  onFailure: "stop",
+});
+
 /** Before Ansible's UNREACHABLE: why a home machine cannot be reached. */
 export const reachable = (engine: Engine, server: Server) =>
   typed<readonly Step[]>(server.target === "home" ? [homeReach(engine, server, "stop")] : []);

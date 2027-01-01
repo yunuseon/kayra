@@ -13,6 +13,8 @@ export const must = <T>(result: Result<T, string>): T => {
 
 export const root = fleetRoot(must(absolutePath("/fleet")));
 
+const sealedText = "ENC[AES256_GCM,data:AA==,iv:AA==,tag:AA==,type:str]";
+
 /** A server's files as a valid real server has them, unless overridden. */
 export const files = (name: string, descriptor: string, overrides: Partial<ServerFiles> = {}): ServerFiles => {
   const brandedName = must(serverName(name));
@@ -21,7 +23,7 @@ export const files = (name: string, descriptor: string, overrides: Partial<Serve
     dir: serverDir(root, brandedName),
     descriptor,
     vars: "",
-    secrets: "token: ENC[AES256_GCM,data:AA==,iv:AA==,tag:AA==,type:str]\nsops:\n    age:\n        - recipient: age1test\n",
+    secrets: `authelia_session_secret: ${sealedText}\nauthelia_storage_encryption_key: ${sealedText}\nauthelia_users:\n    lab:\n        displayname: ${sealedText}\n        email: ${sealedText}\n        password: ${sealedText}\n        groups:\n            - ${sealedText}\nsops:\n    age:\n        - recipient: age1test\n`,
     inventory: `[servers]\n${name} ansible_host=192.0.2.9 ansible_user=deploy ansible_ssh_private_key_file=/keys/${name}\n`,
     setup: undefined,
     hasTerraform: true,
@@ -32,6 +34,9 @@ export const files = (name: string, descriptor: string, overrides: Partial<Serve
 
 export const server = (name: string, descriptor: string, overrides: Partial<ServerFiles> = {}): Server =>
   must(parseServer(files(name, descriptor, overrides)));
+
+/** What a platform server's secrets.yml needs at least, in plaintext (a multipass server's). */
+export const loginSecrets = "authelia_session_secret: test\nauthelia_storage_encryption_key: test\nauthelia_users: {lab: {displayname: Lab, email: lab@example.com, password: test, groups: [admin]}}\n";
 
 export const fleet = (...servers: readonly Server[]): Fleet => ({ root, servers });
 

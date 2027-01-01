@@ -20,7 +20,8 @@
 # token that cannot read the app fails here, at registration, rather than at
 # its first build. Sent as a header via the environment, so it is neither in
 # the clone's config nor in the process list (Ansible prints the environment
-# only at -vvv).
+# only at -vvv). Without a token no header (a count of 0): a forge refuses an
+# empty login even for a public repository.
 - name: Fetch app from its repository
   ansible.builtin.git:
     repo: "{{ app.repo }}"
@@ -29,7 +30,7 @@
     depth: 1
     force: true
   environment:
-    GIT_CONFIG_COUNT: "1"
+    GIT_CONFIG_COUNT: "{{ 1 if git_token | length > 0 else 0 }}"
     GIT_CONFIG_KEY_0: http.extraHeader
     GIT_CONFIG_VALUE_0: "Authorization: Basic {{ ('x-access-token:' ~ git_token) | b64encode }}"
   delegate_to: localhost

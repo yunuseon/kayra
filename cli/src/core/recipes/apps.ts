@@ -2,7 +2,7 @@ import type { AppName } from "../fleet/brand.ts";
 import type { Server } from "../fleet/model.ts";
 import { partOf, type Plan, run, type RunStep } from "../plan/model.ts";
 import { err, map, ok } from "../../lib/result.ts";
-import { ansibleEnv, ansiblePath, collections, fromMain, inventory, withSecrets, type Engine } from "./steps.ts";
+import { ansibleEnv, ansiblePath, collections, fromMain, inInventory, inventory, withSecrets, type Engine } from "./steps.ts";
 import { sshTo } from "./ssh.ts";
 import { typed } from "../../lib/typed.ts";
 
@@ -15,6 +15,7 @@ export const apps = (engine: Engine, server: Server) => {
       fromMain(engine, server),
       ...(server.kind === "platform"
         ? [
+            inInventory(server),
             ...server.apps.flatMap((app) => Object.freeze([
               collections(engine, {}),
               withSecrets(playbook(
@@ -47,6 +48,7 @@ export const apps = (engine: Engine, server: Server) => {
 export const appPurge = (engine: Engine, server: Server, app: AppName) =>
   ok<Plan>([
     fromMain(engine, server),
+    inInventory(server),
     run(
       `Delete ${app}'s volumes`,
       [

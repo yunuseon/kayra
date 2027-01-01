@@ -2,9 +2,10 @@ import { basename } from "node:path";
 import { within } from "../fleet/brand.ts";
 import type { Server } from "../fleet/model.ts";
 import { partOf, run, type Arg, type Plan, type Step } from "../plan/model.ts";
-import { err, map, ok } from "../../lib/result.ts";
-import { ansibleEnv, ansiblePath, appSubdomains, certs, collections, fleetEnv, fromMain, inventory, latestState, monitorEndpoints, needing, reachable, script, sequence, terraform, withSecrets, withVariables, type Engine } from "./steps.ts";
+import { err, flatMap, map, ok } from "../../lib/result.ts";
+import { ansibleEnv, ansiblePath, appSubdomains, certs, collections, fleetEnv, fromMain, inInventory, inventory, latestState, monitorEndpoints, needing, reachable, script, sequence, terraform, withSecrets, withVariables, type Engine } from "./steps.ts";
 import { apps } from "./apps.ts";
+import { hostSecretsIn, missingSecrets, secretsShape } from "../fleet/secrets.ts";
 import { typed } from "../../lib/typed.ts";
 
 export const provision = (engine: Engine, server: Server) =>
@@ -69,20 +70,28 @@ const hostPlaybooks = (engine: Engine, server: Server, extra: readonly string[] 
     ]),
   ]);
 
+/** A server without the secrets its login needs is refused here: set up, it would run with a login that never starts. */
+const withLogin = (server: Server) =>
+  flatMap(secretsShape(server.files.secrets), (secrets) => {
+    const missing = missingSecrets(server.kind, hostSecretsIn(secrets));
+    return missing.length === 0 ? ok(server) : err(`servers/${server.name}/secrets.yml: no ${missing.join(", ")}: the platform's login does not start without ${missing.length === 1 ? "it" : "them"} (kayra validate ${server.name} says what each is)`);
+  });
+
 /** The host layer: the server's playbooks. */
 export const setup = (engine: Engine, server: Server) =>
-  ok<Plan>(
+  map(withLogin(server), () => typed<Plan>(
     partOf("setup", [
       fromMain(engine, server),
       // mkcert where Let's Encrypt cannot reach: test VMs, and home servers without DNS-01.
       ...(server.kind === "platform" && server.target !== "hetzner" && !server.usesAcmeDns
         ? [certs(engine, server.domain, [appSubdomains(engine, server)])]
         : []),
+      inInventory(server),
       ...reachable(engine, server),
       collections(engine, {}),
       ...hostPlaybooks(engine, server),
     ]),
-  );
+  ));
 
 /**
  * What provision and setup would change, changing nothing: OpenTofu's plan and
@@ -90,7 +99,7 @@ export const setup = (engine: Engine, server: Server) =>
  * they would change). From any checkout: it previews a branch against a server.
  */
 export const preview = (engine: Engine, server: Server) =>
-  ok<Plan>([
+  map(withLogin(server), () => typed<Plan>([
     ...reachable(engine, server),
     ...(server.hasTerraform
       ? [
@@ -99,10 +108,15 @@ export const preview = (engine: Engine, server: Server) =>
           withVariables(run("OpenTofu plan", ["tofu", terraform(server), "plan", "-input=false", "-lock=false"]), server),
         ]
       : []),
-    collections(engine, {}),
-    ...hostPlaybooks(engine, server, ["--check", "--diff"]),
-    { kind: "note", text: `kayra plan changed nothing on ${server.name}: the changed tasks above are what kayra setup would do.` },
-  ]);
+    ...(server.inventory === undefined
+      ? [typed<Step>({ kind: "note", text: `${server.name} is not provisioned yet (no inventory.ini): there is no host to preview kayra setup on.` })]
+      : [
+          inInventory(server),
+          collections(engine, {}),
+          ...hostPlaybooks(engine, server, ["--check", "--diff"]),
+          typed<Step>({ kind: "note", text: `kayra plan changed nothing on ${server.name}: the changed tasks above are what kayra setup would do.` }),
+        ]),
+  ]));
 
 export const hosts = (engine: Engine, server: Server) =>
   ok<Plan>(
@@ -166,6 +180,7 @@ export const down = (engine: Engine, server: Server) =>
 export const adopt = (engine: Engine, server: Server) =>
   ok<Plan>([
     fromMain(engine, server),
+    inInventory(server),
     collections(engine, {}),
     run(
       "Deploy user, added as root",

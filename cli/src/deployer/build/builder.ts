@@ -52,12 +52,20 @@ const settings = (env: NodeJS.ProcessEnv) => {
   });
 };
 
-/** git with the platform's token as a header: neither in the clone's config nor in the process list. */
-const gitEnv = (token: string) => typed<Env>({
+/**
+ * git with the platform's token as a header: neither in the clone's config nor
+ * in the process list. Without a token no header: a forge refuses an empty
+ * login even for a public repository.
+ */
+export const gitEnv = (token: string) => typed<Env>({
   GIT_TERMINAL_PROMPT: "0",
-  GIT_CONFIG_COUNT: "1",
-  GIT_CONFIG_KEY_0: "http.extraHeader",
-  GIT_CONFIG_VALUE_0: `Authorization: Basic ${Buffer.from(`x-access-token:${token}`).toString("base64")}`,
+  ...(token === ""
+    ? {}
+    : {
+        GIT_CONFIG_COUNT: "1",
+        GIT_CONFIG_KEY_0: "http.extraHeader",
+        GIT_CONFIG_VALUE_0: `Authorization: Basic ${Buffer.from(`x-access-token:${token}`).toString("base64")}`,
+      }),
 });
 
 /** A full commit id as it is; otherwise the branch or tag it names (a tag's commit, not the tag object). */

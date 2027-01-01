@@ -1,4 +1,4 @@
-import { deepStrictEqual } from "node:assert/strict";
+import { deepStrictEqual, strictEqual } from "node:assert/strict";
 import { test } from "node:test";
 import { absolutePath, kayraRoot, kayraVersion } from "../src/core/fleet/brand.ts";
 import { doctor } from "../src/core/recipes/doctor.ts";
@@ -46,4 +46,10 @@ test("doctor reports every failure: none of its checks stops the plan", () => {
     ),
     [],
   );
+});
+
+test("a fleet without servers: what every server needs, and that there is none", () => {
+  const plan = doctor(fleet(), engine);
+  deepStrictEqual(plan.flatMap((step) => (step.kind === "check" ? [step.label] : [])), ["git", "ssh", "yq", "jq", "ansible-playbook", "ansible-galaxy"].map((each) => `${each} (every server)`));
+  strictEqual(plan.at(-1)?.kind, "note");
 });

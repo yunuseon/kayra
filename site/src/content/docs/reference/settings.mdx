@@ -58,10 +58,10 @@ the first line of a platform server's `vars.yml`:
 | `webhook_secret` | platform | HMAC secret the apps' push webhooks (deploy.&lt;domain>/hook/&lt;app>) are signed with. |
 | `renovate_token` | platform | Token the Renovate job opens PRs with. |
 | `renovate_github_com_token` | platform | Public-read GitHub token for Renovate's lookups off GitHub. |
-| `authelia_session_secret` | platform | Authelia's session secret. |
-| `authelia_storage_encryption_key` | platform | Authelia's storage encryption key. |
+| `authelia_session_secret` | platform | Required. What Authelia signs sessions with: at least 32 random characters, e.g. openssl rand -hex 32. |
+| `authelia_storage_encryption_key` | platform | Required. What Authelia encrypts its database with: at least 32 random characters, e.g. openssl rand -hex 32. Keep it: a database encrypted with another key does not open. |
 | `authelia_smtp_password` | platform | Authelia's SMTP password. |
-| `authelia_users` | platform | Staff accounts: name, email, argon2id password hash. |
+| `authelia_users` | platform | Required, at least one. Staff accounts by login name, each with displayname, email, password (an argon2id hash) and groups: [admin]. |
 | `acme_dns_token` | platform | With acme_dns: the DNS provider's token, for DNS-01 only. |
 | `restic_backup_password` | platform, custom | The restic repository's password. |
 | `restic_backup_ssh_key` | platform, custom | The SSH key the backup logs in to the SFTP server with. |

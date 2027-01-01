@@ -3,6 +3,7 @@ import { z } from "zod";
 import { parseInfrastructureJobRequest } from "../contracts/infrastructure-job.ts";
 import { openInfrastructureJobs } from "../server/infrastructure-runner/job-store.ts";
 import { forgejo, providerSchema } from "./forgejo.ts";
+import { watch } from "./watch.ts";
 import { work, workerSchema } from "./worker.ts";
 
 const configSchema = z.strictObject({ provider: providerSchema, worker: workerSchema.optional() }).readonly();
@@ -12,9 +13,11 @@ const help = `Experimental Forgejo plan runner
   kayra runner status CONFIG REQUEST_ID
   kayra runner init CONFIG
   kayra runner work CONFIG
+  kayra runner watch CONFIG
   kayra runner receipt CONFIG REQUEST_ID
 
-Set KAYRA_FORGEJO_TOKEN for submit, status, and work. Work uses FORGEJO_RUN_ID.`;
+Set KAYRA_FORGEJO_TOKEN for submit, status, work, and watch. Work uses FORGEJO_RUN_ID;
+watch finds the runs itself.`;
 
 const run = async (args: readonly string[]) => {
   const [action, file, value, ...extra] = args;
@@ -37,7 +40,7 @@ const run = async (args: readonly string[]) => {
     console.log(JSON.stringify({ requestId: request.value.requestId, dispatch: "submitted" }));
     return;
   }
-  if (action !== "init" && action !== "work" && action !== "receipt") throw new Error(help);
+  if (action !== "init" && action !== "work" && action !== "watch" && action !== "receipt") throw new Error(help);
   const worker = config.worker;
   if (worker === undefined || !config.provider.lab) throw new Error("This experiment requires an explicitly enabled lab worker");
   const store = openInfrastructureJobs(worker.database, { fleet: worker.fleet, grants: worker.grants, allowLabSource: "kayraCommit" in worker },
@@ -48,6 +51,14 @@ const run = async (args: readonly string[]) => {
       const result = store.lookup(worker.principal, z.uuid().parse(value));
       if (!result.ok) throw new Error(result.error);
       console.log(JSON.stringify(result.value, null, 2));
+      return;
+    }
+    if (action === "watch") {
+      const stopping = new AbortController();
+      const stop = () => { stopping.abort(); };
+      process.once("SIGINT", stop);
+      process.once("SIGTERM", stop);
+      await watch(forgejo(config.provider, process.env["KAYRA_FORGEJO_TOKEN"] ?? ""), store, worker, 5000, stopping.signal);
       return;
     }
     const id = z.string().regex(/^\d+$/).transform(Number).pipe(z.number().int().positive()).parse(process.env["FORGEJO_RUN_ID"]);

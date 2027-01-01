@@ -24,6 +24,10 @@ const eventSchema = z.object({
 }).readonly();
 const runsSchema = z.object({ workflow_runs: z.array(z.unknown()).readonly() }).readonly();
 
+const runningSchema = z.object({
+  workflow_runs: z.array(z.looseObject({ id: runId, workflow_id: z.string(), status: z.string() }).readonly()).readonly(),
+}).readonly();
+
 const json = (text: string): unknown => JSON.parse(text);
 const matchesRequestId = (raw: unknown, id: string) => {
   const run = runSchema.safeParse(raw);
@@ -64,6 +68,7 @@ export const forgejo = (provider: Provider, credential: string, fetcher = fetch)
     return Object.freeze({ request: parsed.value, actor: `forgejo:${String(run.trigger_user.id)}`,
       id: run.id, state: run.status, url: `${root}/${repo}/actions/runs/${String(run.index_in_repo)}` });
   };
+  const isVerified = (data: unknown) => { try { verified(data); return true; } catch { return false; } };
   return Object.freeze({
     submit: async (request: InfrastructureJobRequest) => {
       if (request.operation !== "plan") throw new Error("This provider accepts plan only");
@@ -83,6 +88,15 @@ export const forgejo = (provider: Provider, credential: string, fetcher = fetch)
       const run = verified(await result(`/runs/${String(expected)}`));
       if (run.id !== expected) throw new Error("Forgejo returned a different run ID");
       return run;
+    },
+    /** Runs in progress now: a finished or cancelled one is never picked up. */
+    live: async () => {
+      const query = `status=running&event=workflow_dispatch&workflow_id=${provider.workflow}&limit=50`;
+      const { workflow_runs: entries } = runningSchema.parse(await result(`/runs?${query}`));
+      return Object.freeze(entries
+        .filter((entry) => entry.workflow_id === provider.workflow && entry.status === "running")
+        .map((entry) => ({ id: entry.id, allowed: isVerified(entry) } as const))
+        .toSorted((a, b) => a.id - b.id));
     },
     // Bound each lookup. An empty result reports no match within the scanned pages.
     status: async (id: string) => {

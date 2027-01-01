@@ -235,6 +235,19 @@ export const openInfrastructureJobs = (
       return ok(Object.freeze(database.prepare("SELECT * FROM runner_audit WHERE job_id = ? ORDER BY recorded_at, rowid")
         .all(stored.receipt.jobId).map((row) => auditSchema.parse(row))));
     },
+    running: (worker: string) => Object.freeze(database.prepare("SELECT receipt, worker, start_by FROM runner_jobs WHERE phase = 'running' AND worker = ?")
+      .all(worker).map((row) => decode(row).receipt)),
+    /** One watcher per database. The operating system drops the lock with the process that holds it. */
+    exclusive: () => {
+      const lock = new DatabaseSync(`${path}.watch`);
+      try {
+        lock.exec("PRAGMA busy_timeout = 0; BEGIN EXCLUSIVE");
+      } catch {
+        lock.close();
+        throw new Error("Another watcher already uses this runner database");
+      }
+      return () => { lock.close(); };
+    },
     close: () => { database.close(); },
   });
 };

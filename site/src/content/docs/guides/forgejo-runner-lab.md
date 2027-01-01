@@ -105,6 +105,58 @@ trusted `node_modules`), and `release` (an object with `kind: "release"`,
 The worker verifies the tarball digest and package version before starting the
 job, then runs the compiled CLI from a private extraction.
 
+## Keep the executor apart from the workflow
+
+With `runner work`, the workflow's own account runs the plan, so every
+workflow step can read the SSH key and the SOPS identity. `runner watch`
+separates the two. The workflow runs under an account without privileges. A
+second account, the executor, holds the identities, the job database and a
+Forgejo token that can only read, and picks up runs by itself:
+
+- Every five seconds it asks Forgejo for running dispatches of the pinned
+  workflow. It verifies each one as `work` does, reads it again right before
+  its turn, and runs them one after the other. A cancelled or finished run is
+  not picked up.
+- The plan's output goes to `logs/REQUEST_ID.log` beside the database, mode
+  `0600`. It can quote configuration, so it is not published.
+- The result goes to `RUN_ID.json` in the `results` directory: the state, the
+  exit code, times, and the number of tasks per outcome. A refused run says
+  `refused` and nothing else; the reason is in the executor's own log.
+- A plan that runs longer than 20 minutes is stopped and recorded as
+  interrupted.
+- After a restart, a job that was still running is recorded as interrupted.
+  It is not run again.
+
+Add `"results": "/var/lib/kayra-runner/results"` to the `worker` block. The
+directory belongs to the executor and nobody else may write to it. Start one
+watcher per database, and do not run `runner work` on that database:
+
+```ini
+[Service]
+User=kayra-executor
+EnvironmentFile=/etc/kayra-runner/token.env
+ExecStart=/usr/local/bin/kayra runner watch /etc/kayra-runner/worker.json
+Restart=on-failure
+KillMode=control-group
+```
+
+The workflow's step waits for the result of its own run:
+
+```yaml
+    timeout-minutes: 25
+    steps:
+      - name: Wait for the executor's result
+        run: |
+          set -eu
+          result="/var/lib/kayra-runner/results/$FORGEJO_RUN_ID.json"
+          until [ -f "$result" ]; do sleep 2; done
+          cat "$result"
+          grep -q '"state":"succeeded"' "$result"
+```
+
+The executor can open the target's secrets and run privileged commands there.
+Give it its own SSH key and its own SOPS recipient, each for that one target.
+
 ## Submit and inspect
 
 Save a request as JSON. Generate a fresh UUID for each intended run and keep

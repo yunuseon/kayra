@@ -15,6 +15,7 @@ const identity = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9:._/@-]{0,127}$/);
 const workerProperties = {
   database: absolute, fleetDirectory: absolute, fleetCommit: engine,
   home: absolute.regex(/^\/[A-Za-z0-9_./-]+$/), principal: identity, fleet: identity,
+  results: absolute.optional(),
   grants: z.array(z.strictObject({ principal: identity, server: z.string().regex(/^[a-z0-9][a-z0-9-]*$/),
     actions: z.array(z.enum(["plan", "inspect", "execute", "interrupt"])).readonly() }).readonly()).readonly(),
 };
@@ -23,7 +24,7 @@ export const workerSchema = z.union([
   z.strictObject({ ...workerProperties, release: infrastructureReleaseSchema, artifact: absolute, dependencies: absolute }).readonly(),
 ]);
 
-type Worker = z.infer<typeof workerSchema>;
+export type Worker = z.infer<typeof workerSchema>;
 type AuthenticatedRun = Readonly<{ request: InfrastructureJobRequest; actor: string; id: number }>;
 type Store = ReturnType<typeof openInfrastructureJobs>;
 
@@ -52,19 +53,32 @@ const checkHostPin = async (config: Worker, request: InfrastructureJobRequest) =
     .catch(() => { throw new Error("The target has no pinned SSH host key"); });
 };
 
-const preview = (config: Worker, request: InfrastructureJobRequest, entry: string) => new Promise<number | null>((resolve, reject) => {
+type PreviewOptions = Readonly<{ output: "inherit" | number; signal?: AbortSignal }>;
+
+export const preview = (
+  config: Worker, request: InfrastructureJobRequest, entry: string, { output, signal }: PreviewOptions = { output: "inherit" },
+) => new Promise<number | null>((resolve, reject) => {
   const knownHosts = join(config.home, ".ssh", "known_hosts");
   if (readFileSync(knownHosts, "utf8").trim() === "") throw new Error("A pinned SSH known_hosts file is required");
   const child = spawn(process.execPath, [entry, "plan", request.server], {
     cwd: config.fleetDirectory,
-    stdio: ["ignore", "inherit", "inherit"],
+    stdio: ["ignore", output, output],
+    detached: signal !== undefined,
     env: { HOME: config.home, PATH: process.env["PATH"], LANG: "C.UTF-8", CI: "1", PYTHONDONTWRITEBYTECODE: "1",
       ANSIBLE_HOST_KEY_CHECKING: "True", ANSIBLE_NOCOLOR: "1",
       ANSIBLE_SSH_ARGS: `-o StrictHostKeyChecking=yes -o UserKnownHostsFile=${knownHosts} -o GlobalKnownHostsFile=/dev/null -o BatchMode=yes`,
     },
   });
+  // The whole process group: Ansible and its SSH connections must not outlive a stopped plan.
+  const kill = (name: "SIGINT" | "SIGKILL") => { try { if (child.pid !== undefined) process.kill(-child.pid, name); } catch { /* already gone */ } };
+  const stop = () => { kill("SIGINT"); setTimeout(() => { kill("SIGKILL"); }, 10_000).unref(); };
+  signal?.addEventListener("abort", stop, { once: true });
+  if (signal?.aborted === true) stop();
   child.once("error", reject);
-  child.once("close", resolve);
+  child.once("close", (code) => {
+    signal?.removeEventListener("abort", stop);
+    resolve(signal?.aborted === true ? null : code);
+  });
 });
 
 export const work = async (
@@ -74,7 +88,7 @@ export const work = async (
     if ("kayraCommit" in config) await checkCheckout(config.kayraDirectory, config.kayraCommit);
     await checkHostPin(config, request);
   },
-  executePlan = preview,
+  executePlan = (...args: readonly [Worker, InfrastructureJobRequest, string]) => preview(...args),
 ) => {
   const { request } = run;
   const engineMatches = "release" in config ? request.engine.kind === "release" &&

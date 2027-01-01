@@ -9,7 +9,7 @@ import { valueKeySchema } from "../app-values/model.ts";
  * coverage table refuses to compile until it offers it too.
  */
 
-/** What an operation acts on: the fleet as a whole, one server, one app on a server, or an app's own repository. */
+/** What an operation acts on: the fleet as a whole, one server, one app on a server, or a directory outside any fleet (an app's repository, a fleet to be). */
 export const scopes = ["fleet", "server", "app", "repo"] as const;
 export type Scope = (typeof scopes)[number];
 
@@ -100,6 +100,17 @@ export const operations = {
     effect: "changes",
     kind: "plan",
     input: serverInput,
+  },
+  init: {
+    summary: "Start a fleet: a repository with one local test server (Multipass), ready for kayra up, its secrets generated.",
+    scope: "repo",
+    effect: "changes",
+    kind: "plan",
+    input: z.strictObject({
+      dir: z.string().min(1).default(".").describe("The directory to start it in; made if it is not there"),
+      name: z.string().min(1).default("lab").describe("The test server's name, and its VM's"),
+      domain: z.string().min(1).default("lab.test").describe("The test server's domain, which only this machine resolves"),
+    }),
   },
   "app.init": {
     summary: "Make an existing project with a compose file or Dockerfile deployable: write app.yml and the platform's overlay, then check it.",

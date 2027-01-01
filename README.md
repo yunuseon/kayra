@@ -41,23 +41,25 @@ still change between releases. Expect to read the code.
 
 ## Quick start
 
-You need Node 24, `yq`, `jq`, OpenTofu and Ansible (and Multipass plus
-`mkcert` for a local test server):
+On a Mac with Node 24, a local test server in a Multipass VM:
 
 ```bash
-brew install yq jq opentofu ansible mkcert nss && mkcert -install
+brew install git yq jq opentofu ansible mkcert nss && brew install --cask multipass
+mkcert -install
 npm install -g @yunuseon/kayra
+
+kayra init my-fleet && cd my-fleet
+kayra doctor              # what is still missing
+kayra up lab              # the VM, the platform on it, then a check of the result
 ```
 
-A fleet is a git repository with a `package.json` that pins kayra
-(`npm install -D -E @yunuseon/kayra`), a `servers/defaults.yml` and one folder per
-server under `servers/` — see [CLAUDE.md](CLAUDE.md#the-fleet-contract-one-folder-per-server)
-for what goes where. Any `kayra` on your PATH then runs the version the fleet
-pins:
+[Getting started](https://yunuseon.github.io/kayra/start/getting-started/) goes on
+from there: an app, then a real server. A fleet is a git repository with one
+folder per server, and pins the kayra it runs in its `package.json`; any `kayra`
+on your PATH then runs that version.
+[The fleet](https://yunuseon.github.io/kayra/concepts/fleet/) says what goes where.
 
 ```bash
-kayra doctor              # what is still missing
-kayra up shop-test        # provision + set up a server, register its apps
 kayra deploy shop-prod    # host setup + apps, no re-provision (from main only)
 kayra status
 kayra serve               # the fleet in the browser
@@ -76,12 +78,12 @@ kayra mcp                 # every command as a tool, for an agent (from .mcp.jso
 | [Local API](https://yunuseon.github.io/kayra/reference/api/) | program access, authentication, operations, runs and terminal sessions |
 | [MCP](https://yunuseon.github.io/kayra/reference/mcp/) | every operation as a tool for an agent such as Claude Code, and what asks |
 | [Upgrade to 0.17.0](https://yunuseon.github.io/kayra/reference/upgrading-0-17/) | replacing `kayra ui`, client changes and the fleet dependency bump |
-| [`CLAUDE.md`](CLAUDE.md) | how everything fits together, and the rules that keep it working |
+| [`CLAUDE.md`](https://github.com/yunuseon/kayra/blob/main/CLAUDE.md) | how everything fits together, and the rules that keep it working |
 
 ## Contributing
 
-Issues and pull requests are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md).
-Security problems: [SECURITY.md](SECURITY.md).
+Issues and pull requests are welcome — see [CONTRIBUTING.md](https://github.com/yunuseon/kayra/blob/main/CONTRIBUTING.md).
+Security problems: [SECURITY.md](https://github.com/yunuseon/kayra/blob/main/SECURITY.md).
 
 ## License
 

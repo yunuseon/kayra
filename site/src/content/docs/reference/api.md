@@ -414,6 +414,28 @@ Preview: `POST /api/operations/backup.test/preview`. Returns a JSON plan with st
 | `403` | Real server not confirmed | — |
 | `409` | Server busy | — |
 
+### `init`
+
+Start a fleet: a repository with one local test server (Multipass), ready for kayra up, its secrets generated.
+
+`POST /api/operations/init`
+
+| Field | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `dir` | `string` | no | `"."` | The directory to start it in; made if it is not there Minimum length: 1. |
+| `name` | `string` | no | `"lab"` | The test server's name, and its VM's Minimum length: 1. |
+| `domain` | `string` | no | `"lab.test"` | The test server's domain, which only this machine resolves Minimum length: 1. |
+
+Preview: `POST /api/operations/init/preview`. Returns a JSON plan with status 200.
+
+| Status | Response | Content type |
+| --- | --- | --- |
+| `200` | Dry run | `application/json` |
+| `202` | Started | `application/json` |
+| `400` | Invalid input | — |
+| `403` | Real server not confirmed | — |
+| `409` | Server busy | — |
+
 ### `app.init`
 
 Make an existing project with a compose file or Dockerfile deployable: write app.yml and the platform's overlay, then check it.

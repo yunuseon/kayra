@@ -8,6 +8,8 @@ import type { RunOptions } from "@optique/run";
 import { appNameParser, domainParser, serverNameParser, subdomainParser } from "./values.ts";
 import { operation, type OperationName } from "../../core/operations/catalog.ts";
 import type { Fleet } from "../../core/fleet/model.ts";
+import { domain, serverName } from "../../core/fleet/brand.ts";
+import type { Result } from "../../lib/result.ts";
 
 /** A command's one line, as the catalog says it: the same words in every client. */
 const summary = (name: OperationName) => message`${text(operation(name).summary)}`;
@@ -54,7 +56,7 @@ export const runOptions = (version: string) =>
     // The option form's ARG cannot be hidden from the help page; completion scripts call the command.
     completion: { command: { group: "Help" } },
     brief: message`kayra ${text(version)}: a fleet's servers, from the machine to the apps on it.`,
-    description: message`Run it anywhere inside a fleet (the directory holding servers/); app init and app check also outside one. Server names are the fleet's and complete in the shell.`,
+    description: message`Run it anywhere inside a fleet (the directory holding servers/); init, app init and app check also outside one. Server names are the fleet's and complete in the shell.`,
     examples: examples("", [
       ["kayra status", "every server, and whether it answers"],
       ["kayra up shop-test", "a server from nothing"],
@@ -72,6 +74,13 @@ export const runOptions = (version: string) =>
     showChoices: true,
     aboveError: "none",
   }) as const satisfies RunOptions);
+
+const minted = <T>(result: Result<T, string>) => {
+  if (!result.ok) throw new Error(result.error);
+  return result.value;
+};
+const newServer = minted(serverName("lab"));
+const newDomain = minted(domain("lab.test"));
 
 /** The arguments kayra takes; server names are the fleet's, so they complete and are checked while parsing. */
 export const parser = (fleet: Fleet) => {
@@ -304,6 +313,20 @@ export const parser = (fleet: Fleet) => {
               {
                 brief: summary("validate"),
                 footer: footer(["kayra validate", "every server"], ["kayra validate shop-prod", "one"]),
+              },
+            ),
+            command(
+              "init",
+              object({
+                name: constant("init"),
+                dir: optional(argument(string({ metavar: "DIR" }), { description: message`Where to start it; the current directory by default.` })),
+                server: withDefault(option("--server", serverNameParser, { description: message`The test server's name, lab by default.` }), newServer),
+                domain: withDefault(option("--domain", domainParser, { description: message`Its domain, lab.test by default; only this machine resolves it.` }), newDomain),
+              }),
+              {
+                brief: summary("init"),
+                description: message`Writes the files, generates the secrets and pins this kayra with npm. Touches no server; kayra up makes the VM.`,
+                footer: footer(["kayra init my-fleet", "then: cd my-fleet && kayra up lab"]),
               },
             ),
             command("doctor", object({ name: constant("doctor") }), {

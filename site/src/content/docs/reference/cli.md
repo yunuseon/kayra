@@ -246,6 +246,7 @@ checkout not yet cloned there. A key `app.yml` does not declare is refused.
 
 | Command | What it does |
 |---|---|
+| `kayra init [dir] [--server NAME] [--domain DOMAIN]` | Where there is no fleet yet: one with a local test server (Multipass; `lab`, `lab.test`), its secrets generated, this kayra pinned. Keeps a `package.json` that is there, adds to a `.gitignore`, and refuses a directory inside a fleet. Touches no server; see [getting started](../../start/getting-started/) |
 | `kayra status [--offline] [--json]` | Every server: where it is, whether its SSH answers, which kayra set it up and, on a platform server, its login. See below |
 | `kayra validate [server] [--json]` | The fleet beyond its schemas: secrets, read without their key (those the platform's login needs are there; unknown keys must be helpers `vars.yml` uses; encrypted to exactly the recipients `.sops.yaml` names), each app's `app.yml` against the fleet's values, and that each redirect leads to a host an app serves. Exits 1 on a problem |
 | `kayra doctor` | Check that this machine can run every command on every server: tools (`sops`, and `age-plugin-se` where a key lives in the Secure Enclave), each `age_key_file`, app repositories, home servers' SSH |

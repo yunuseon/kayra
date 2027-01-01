@@ -45,7 +45,7 @@
   become: true
   notify: Restart Docker
 
-# Now, not at the end of the play: in a single-play playbook (edge) the
+# Now, not at the end of the play: in a single-play playbook (a setup.yml) the
 # containers started later in the play would otherwise be created before the
 # daemon picks up its config, and keep the old log driver.
 - name: Apply the daemon config before any container starts

@@ -1,8 +1,10 @@
 ---
-nas_root: /volume2
+kayra_dir: /data/.kayra
+tunnel:
+  address: 10.0.0.1/24
 restic_backup:
-  dir: /volume2/docker/backup
+  dir: /data/docker/backup
   repository: sftp:backup-target:box
   schedule: "0 1 * * *"
   restore_test_schedule: "0 4 1 * *"
-  paths: [/volume2/docker]
+  paths: [/data/docker]

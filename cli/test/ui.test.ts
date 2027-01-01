@@ -80,10 +80,10 @@ test("a link opens its URL where the terminal makes links, and is its text elsew
 });
 
 test("a table: columns as wide as their widest cell, nothing after a row's last; cut to fit, the named columns first", () => {
-  const rows = [[["NAME"], ["DOMAIN"], ["APPS"]], [["edge"], ["longexample.de"], []], [["alaz"], ["alaz.home.example"], ["sudoku, wiki"]]];
-  deepStrictEqual(table(rows).map(flat), ["NAME  DOMAIN             APPS", "edge  longexample.de", "alaz  alaz.home.example  sudoku, wiki"]);
-  deepStrictEqual(table(fit(rows, 30, [2, 1])).map(flat), ["NAME  DOMAIN             APPS", "edge  longexample.de", "alaz  alaz.home.example  sudo…"]);
-  deepStrictEqual(table(fit(rows, 20, [2, 1])).map(flat), ["NAME  DOMAIN    APPS", "edge  longexa…", "alaz  alaz.ho…  sud…"]);
+  const rows = [[["NAME"], ["DOMAIN"], ["APPS"]], [["edge"], ["longexample.de"], []], [["atom"], ["atom.home.example"], ["planer, wiki"]]];
+  deepStrictEqual(table(rows).map(flat), ["NAME  DOMAIN             APPS", "edge  longexample.de", "atom  atom.home.example  planer, wiki"]);
+  deepStrictEqual(table(fit(rows, 30, [2, 1])).map(flat), ["NAME  DOMAIN             APPS", "edge  longexample.de", "atom  atom.home.example  plan…"]);
+  deepStrictEqual(table(fit(rows, 20, [2, 1])).map(flat), ["NAME  DOMAIN    APPS", "edge  longexa…", "atom  atom.ho…  pla…"]);
 });
 
 test("watch: a block drawn in place until every answer is in, then cleared; settle: the same state, drawn nowhere", async () => {

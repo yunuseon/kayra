@@ -25,7 +25,6 @@ export const files = (name: string, descriptor: string, overrides: Partial<Serve
     inventory: `[servers]\n${name} ansible_host=192.0.2.9 ansible_user=deploy ansible_ssh_private_key_file=/keys/${name}\n`,
     setup: undefined,
     hasTerraform: true,
-    stacks: [],
     appValues: [],
     ...overrides,
   };

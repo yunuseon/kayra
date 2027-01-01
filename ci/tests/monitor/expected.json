@@ -1,5 +1,5 @@
 {
-  "edge": {
+  "gateway": {
     "monitor_endpoints": [
       {
         "conditions": [
@@ -118,14 +118,14 @@
         "health": false,
         "name": "photos",
         "redirects": true,
-        "url": "https://photos.nas.test/"
+        "url": "https://photos.box.test/"
       }
     ],
     "monitor_hosts": {
       "api.shop.test": "192.0.2.9",
       "auth.shop.test": "192.0.2.9",
       "deploy.shop.test": "192.0.2.9",
-      "photos.nas.test": "10.0.0.2",
+      "photos.box.test": "10.0.0.2",
       "shop.test": "192.0.2.9",
       "status.shop.test": "192.0.2.9",
       "traefik.shop.test": "192.0.2.9",
@@ -137,31 +137,18 @@
   "shop": {
     "monitor_endpoints": [
       {
+        "name": "git",
+        "group": "gateway",
+        "url": "https://git.gateway.test/",
         "conditions": [
-          "[STATUS] < 500",
-          "[CERTIFICATE_EXPIRATION] > 240h"
+          "[STATUS] == 200"
         ],
-        "group": "edge",
-        "health": false,
-        "name": "git.edge.test",
         "redirects": true,
-        "url": "https://git.edge.test/"
-      },
-      {
-        "conditions": [
-          "[STATUS] < 500",
-          "[CERTIFICATE_EXPIRATION] > 240h"
-        ],
-        "group": "edge",
-        "health": false,
-        "name": "media.edge.test",
-        "redirects": true,
-        "url": "https://media.edge.test/"
+        "health": false
       }
     ],
     "monitor_hosts": {
-      "git.edge.test": "192.0.2.1",
-      "media.edge.test": "192.0.2.1"
+      "git.gateway.test": "192.0.2.1"
     }
   }
 }

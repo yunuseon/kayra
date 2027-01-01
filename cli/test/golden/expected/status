@@ -1,9 +1,8 @@
 --- stdout
 SERVER     KIND      TARGET     DOMAIN            ADDRESS          APPS
-box        nas       home       example.com       192.0.2.2
-edge       edge      hetzner    example.com       not provisioned
+box        custom    home       example.com       192.0.2.2
 forge      platform  home       forge.home.arpa   192.0.2.3
-own        custom    home       example.com       192.0.2.3
+gateway    custom    hetzner    example.com       not provisioned
 shop-prod  platform  hetzner    shop.example.com  203.0.113.10     shop
 shop-test  platform  multipass  shop.test         203.0.113.10     shop
 --- exit 0

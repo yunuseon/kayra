@@ -39,7 +39,7 @@ const fixture = async (elicit: (message: string) => Elicited = (message) => ({ m
     *) echo "ran: $*" ;;
   esac`);
   const lab = server("lab", "target: multipass\ndomain: lab.test\napps: [{name: shop, repo: https://git.example/shop.git}]", { secrets: "a: b\n" });
-  const prod = server("prod", "kind: edge\ntarget: hetzner\ndomain: prod.example");
+  const prod = server("prod", "kind: custom\ntarget: hetzner\ndomain: prod.example", { setup: "" });
   const fleet = { root: fleetRoot(must(absolutePath(dir))), servers: [lab, prod] };
   const context = contextFor({
     kayra: kayraRoot(must(absolutePath(engine))), fleet, version: must(kayraVersion("0.0.0-test")), here: must(absolutePath(dir)),

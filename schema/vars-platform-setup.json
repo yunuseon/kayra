@@ -144,214 +144,6 @@
       "additionalProperties": {},
       "description": "target home: the VM kayra provision builds — fixed address (CIDR), gateway, disk size."
     },
-    "forgejo_config": {
-      "type": "object",
-      "properties": {
-        "url": {
-          "type": "string"
-        },
-        "container": {
-          "type": "string"
-        },
-        "runners": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "properties": {
-              "name": {
-                "type": "string"
-              },
-              "scope": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "name"
-            ],
-            "additionalProperties": {}
-          }
-        },
-        "tokens": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "properties": {
-              "user": {
-                "type": "string"
-              },
-              "name": {
-                "type": "string"
-              },
-              "scopes": {
-                "type": "array",
-                "items": {
-                  "type": "string"
-                }
-              },
-              "secret": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "user",
-              "name",
-              "scopes",
-              "secret"
-            ],
-            "additionalProperties": {}
-          }
-        },
-        "users": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "properties": {
-              "name": {
-                "type": "string"
-              },
-              "email": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "name",
-              "email"
-            ],
-            "additionalProperties": {}
-          }
-        },
-        "orgs": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "properties": {
-              "name": {
-                "type": "string"
-              },
-              "owner": {
-                "type": "string"
-              },
-              "visibility": {
-                "type": "string",
-                "enum": [
-                  "public",
-                  "limited",
-                  "private"
-                ]
-              }
-            },
-            "required": [
-              "name",
-              "owner",
-              "visibility"
-            ],
-            "additionalProperties": {}
-          }
-        },
-        "ssh_keys": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "properties": {
-              "user": {
-                "type": "string"
-              },
-              "title": {
-                "type": "string"
-              },
-              "key": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "user",
-              "title",
-              "key"
-            ],
-            "additionalProperties": {}
-          }
-        },
-        "repos": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "properties": {
-              "name": {
-                "type": "string"
-              },
-              "settings": {
-                "type": "object",
-                "propertyNames": {
-                  "type": "string"
-                },
-                "additionalProperties": {}
-              },
-              "collaborators": {
-                "type": "array",
-                "items": {
-                  "type": "object",
-                  "properties": {
-                    "user": {
-                      "type": "string"
-                    },
-                    "permission": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "user",
-                    "permission"
-                  ],
-                  "additionalProperties": {}
-                }
-              },
-              "webhooks": {
-                "type": "array",
-                "items": {
-                  "type": "string"
-                }
-              },
-              "push_mirror": {
-                "type": "string"
-              },
-              "pull_mirror": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "name"
-            ],
-            "additionalProperties": {}
-          }
-        }
-      },
-      "required": [
-        "url",
-        "container"
-      ],
-      "additionalProperties": {},
-      "description": "What this server's own Forgejo holds, as code: users, SSH keys, organizations, runners, repos (settings, collaborators, webhooks, mirrors) and the tokens it mints for the platform."
-    },
-    "compose_stacks": {
-      "type": "object",
-      "properties": {
-        "dir": {
-          "type": "string"
-        },
-        "stacks": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          }
-        }
-      },
-      "required": [
-        "dir",
-        "stacks"
-      ],
-      "additionalProperties": {},
-      "description": "The server's own compose stacks: their directory on the server and the names under stacks/ to run."
-    },
     "restic_backup": {
       "type": "object",
       "properties": {
@@ -516,11 +308,8 @@
           }
         }
       },
-      "required": [
-        "watch"
-      ],
       "additionalProperties": {},
-      "description": "Gatus on this server, alerting through the notifier: every minute, what kayra derives for each server in watch (its logins, pages, app routes, deploy.<domain>/health; an edge's routes; certificates) with each name pinned to that server's address, plus extra checks (Gatus conditions, default [STATUS] == 200; server pins the name to that server's address)."
+      "description": "Gatus on this server, alerting through the notifier: every minute, what kayra derives for each server in watch (its logins, pages, app routes, deploy.<domain>/health; certificates) with each name pinned to that server's address, plus extra checks (Gatus conditions, default [STATUS] == 200; server pins the name to that server's address)."
     },
     "notifier": {
       "oneOf": [
@@ -547,7 +336,7 @@
           "additionalProperties": false
         }
       ],
-      "description": "Where alerts go — the deployer's (a failed deploy of an app's ref, a failed job) and the backup check's: kind ntfy, a message to topic on the ntfy server at url when an alert opens and when it is resolved; the token in notifier_ntfy_token."
+      "description": "Where alerts go — the deployer's (a failed deploy of an app's ref, a failed job) and the monitor's: kind ntfy, a message to topic on the ntfy server at url when an alert opens and when it is resolved; the token in notifier_ntfy_token."
     }
   },
   "additionalProperties": {},

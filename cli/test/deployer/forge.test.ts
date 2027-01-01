@@ -30,12 +30,12 @@ const repo = (url: string): ForgeRepo => {
 };
 
 const githubRepo = repo(shop.repo);
-const forgejoRepo = repo("http://forgejo:3000/umay/Umay.git");
+const forgejoRepo = repo("http://forgejo:3000/acme/Shop.git");
 const gitlabRepo = repo("https://gitlab.com/acme/web/shop.git");
 
 test("forgeRepo: GitHub and GitLab by their hosts, a Forgejo for any other, nothing for an SSH URL", () => {
   deepStrictEqual(githubRepo, { kind: "github", origin: "https://github.com", owner: "example", name: "shop" });
-  deepStrictEqual(forgejoRepo, { kind: "forgejo", origin: "http://forgejo:3000", owner: "umay", name: "Umay" });
+  deepStrictEqual(forgejoRepo, { kind: "forgejo", origin: "http://forgejo:3000", owner: "acme", name: "Shop" });
   deepStrictEqual(forgeRepo("https://git.example.com/o/r/"), { kind: "forgejo", origin: "https://git.example.com", owner: "o", name: "r" });
   deepStrictEqual(gitlabRepo, { kind: "gitlab", origin: "https://gitlab.com", owner: "acme/web", name: "shop" });
   strictEqual(forgeRepo("git@github.com:example/shop.git"), undefined);
@@ -58,7 +58,7 @@ test("forgejo: POSTs to the host's /api/v1 with a token", async () => {
   deepStrictEqual(await forge(forgejoRepo, "t", fake.fetch).postStatus(commit("a"), status), ok(undefined));
   deepStrictEqual(fake.calls, [
     {
-      url: `http://forgejo:3000/api/v1/repos/umay/Umay/statuses/${commit("a")}`,
+      url: `http://forgejo:3000/api/v1/repos/acme/Shop/statuses/${commit("a")}`,
       headers: { Authorization: "token t", "Content-Type": "application/json" },
       body,
     },

@@ -10,7 +10,7 @@ import { typed } from "../../lib/typed.ts";
 
 /** The invocation, as the heading and the footer name it. */
 export type Heading = {
-  /** `kayra deploy alaz`, as typed. */
+  /** `kayra deploy shop-prod`, as typed. */
   readonly command: string;
   /** The server it runs on, if one: the footer's hint names it. */
   readonly server?: string;

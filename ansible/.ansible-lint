@@ -4,10 +4,9 @@ skip_list:
   # secrets.yml, and are shared across roles (domain, apps_dir); prefixing them
   # per role would rename that contract for nothing.
   - var-naming[no-role-prefix]
-  # edge-proxy predates the check; renaming a role is churn, not safety.
+  # kayra-version and restic-backup predate the check; renaming a role is churn, not safety.
   - role-name
-  # Ordering matters in the platform role: JCasC reloads before the agent
-  # secret is fetched, the agent is recreated right after. Handlers would run
-  # at the end of the play instead.
+  # Ordering matters in the platform role: a service restarts before what
+  # needs it goes on. Handlers would run at the end of the play instead.
   - no-handler
   - yaml[line-length]

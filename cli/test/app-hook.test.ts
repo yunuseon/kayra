@@ -51,10 +51,10 @@ test("github: the platform's token reads the repository, the operator's creates 
 test("forgejo: its /api/v1 with a token header; the hook there is updated, not added", async () => {
   const { http, asked } = forge((request) =>
     request.method === "PATCH" ? { status: 200, json: { id: 3, config: { url } } } : { status: 200, json: request.url.endsWith("/hooks") ? [{ id: 3, config: { url } }] : {} });
-  const done = await ensureHook(hookApi(repo("https://git.example.com/umay/shop.git"), http), url, tokens, "hook-secret");
+  const done = await ensureHook(hookApi(repo("https://git.example.com/acme/shop.git"), http), url, tokens, "hook-secret");
   assert(done.ok);
   strictEqual(done.value[1], `✓ push hook updated: ${url} (id 3)`);
-  strictEqual(asked.at(-1)?.url, "https://git.example.com/api/v1/repos/umay/shop/hooks/3");
+  strictEqual(asked.at(-1)?.url, "https://git.example.com/api/v1/repos/acme/shop/hooks/3");
   strictEqual(asked.at(-1)?.auth, "token operator-token");
   deepStrictEqual(asked.at(-1)?.body, { active: true, events: ["push"], config: { url, content_type: "json", secret: "hook-secret" } });
 });
@@ -81,7 +81,7 @@ test("ensureHook: a token that cannot read the repository stops before any hook;
 test("the operator's token: KAYRA_FORGE_TOKEN_<HOST> first, then tea's login file for a Forgejo; none is no error", () => {
   const home = mkdtempSync(join(tmpdir(), "kayra-token-"));
   try {
-    const forgejo = repo("https://git.example.com/umay/shop.git");
+    const forgejo = repo("https://git.example.com/acme/shop.git");
     strictEqual(tokenVariable("git.example.com"), "KAYRA_FORGE_TOKEN_GIT_EXAMPLE_COM");
     deepStrictEqual(operatorToken(forgejo, { KAYRA_FORGE_TOKEN_GIT_EXAMPLE_COM: "from-env" }, home), { token: "from-env", from: "KAYRA_FORGE_TOKEN_GIT_EXAMPLE_COM" });
     strictEqual(operatorToken(forgejo, {}, home), undefined);

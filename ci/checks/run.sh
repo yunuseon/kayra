@@ -60,7 +60,6 @@ fleet_find() {
 engine_compose_files() {
     echo "$E/compose/docker-compose.yml"
     echo "$E/compose/docker-compose.ci.yml"
-    echo "$E/ansible/roles/edge-proxy/files/docker-compose.yml"
     echo "$E/ansible/roles/restic-backup/files/docker-compose.yml"
     echo "$E/ansible/roles/restic-backup/files/docker-compose.postgres.yml"
 }

@@ -67,7 +67,7 @@ export const reachable = (engine: Engine, server: Server) =>
 export const homeReach = (engine: Engine, server: Server, onFailure: "stop" | "continue") => typed<Step>({
   kind: "check",
   label: `${server.name} answers over SSH`,
-  probe: { kind: "exits-zero", argv: ["bash", script(engine, "home-reach.sh"), server.name, server.kind], env: fleetEnv(engine) },
+  probe: { kind: "exits-zero", argv: ["bash", script(engine, "home-reach.sh"), server.name], env: fleetEnv(engine) },
   onFailure,
 });
 

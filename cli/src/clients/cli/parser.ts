@@ -149,7 +149,7 @@ export const parser = (fleet: Fleet) => {
             onServer("adopt", summary("adopt")),
             command("backup", command("test", object({ name: constant("backup test"), server })), {
               brief: summary("backup.test"),
-              footer: footer(["kayra backup test nas", "started on the server, followed over SSH"]),
+              footer: footer(["kayra backup test shop-prod", "started on the server, followed over SSH"]),
             }),
           ),
         ),

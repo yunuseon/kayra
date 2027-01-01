@@ -1,7 +1,7 @@
 import type { z } from "zod";
-import { absolutePath, ageKeyFile, host, sshDefaultPort, keyFile, port, remotePath, sshUser, within, type Domain } from "./brand.ts";
-import { err, flatMap, map, ok, type Result } from "../../lib/result.ts";
-import { serverSchema, type ServerKind } from "./settings.ts";
+import { absolutePath, ageKeyFile, host, sshDefaultPort, keyFile, port, remotePath, sshUser, within } from "./brand.ts";
+import { err, map, ok, type Result } from "../../lib/result.ts";
+import { serverSchema } from "./settings.ts";
 import { checkVars } from "./shape.ts";
 import type { App, Inventory, Server, ServerFiles } from "./model.ts";
 import { isEncrypted } from "./secrets.ts";
@@ -66,11 +66,6 @@ const inventoryOf = (text: string) => {
   return ok<Inventory>({ host: address.value, port: sshPort.value, user: user.value, key: key.value });
 };
 
-const stackHosts = (stacks: readonly string[], serverDomain: Domain) =>
-  Object.freeze(stacks
-    .flatMap((compose) => Object.freeze([...compose.matchAll(/Host\(`([^`]*)`\)/g)].map((match) => match[1] ?? "")))
-    .map((host) => (host.endsWith(`.${serverDomain}`) ? host.slice(0, -serverDomain.length - 1) : host)));
-
 /** An app's config is plaintext, to be read and diffed; its secrets are in secrets.yml, under app_secrets. */
 const appValuesProblem = (appValues: ServerFiles["appValues"]) =>
   appValues
@@ -84,10 +79,8 @@ const appValuesProblem = (appValues: ServerFiles["appValues"]) =>
     .find((problem) => problem !== undefined);
 
 /** Where kayra records on a server which kayra set it up: the one place that says so, to setup (-e kayra_dir) and to status. */
-const kayraDirOf = (kind: ServerKind, vars: Fields) => {
-  const nasRoot = vars["nas_root"];
+const kayraDirOf = (vars: Fields) => {
   const own = vars["kayra_dir"];
-  if (kind === "nas") return typeof nasRoot === "string" ? flatMap(remotePath(nasRoot), (dir) => remotePath(`${dir}/.kayra`)) : ok(undefined);
   return remotePath(typeof own === "string" ? own : "/opt/kayra");
 };
 
@@ -121,9 +114,9 @@ export const parseServer = (files: ServerFiles) => {
   const backup = mapping(vars.value["restic_backup"])?.["dir"];
   const backupDir = typeof backup === "string" ? remotePath(backup) : ok(undefined);
   if (!backupDir.ok) return err(`vars.yml: restic_backup.dir ${backupDir.error}`);
-  const kayraDir = kayraDirOf(kind, vars.value);
-  if (!kayraDir.ok) return err(`vars.yml: ${kind === "nas" ? "nas_root" : "kayra_dir"} ${kayraDir.error}`);
-  const versionFile = kayraDir.value === undefined ? ok(undefined) : remotePath(`${kayraDir.value}/version`);
+  const kayraDir = kayraDirOf(vars.value);
+  if (!kayraDir.ok) return err(`vars.yml: kayra_dir ${kayraDir.error}`);
+  const versionFile = remotePath(`${kayraDir.value}/version`);
   if (!versionFile.ok) return versionFile;
   const inventory = files.inventory === undefined ? ok(undefined) : inventoryOf(files.inventory);
   if (!inventory.ok) return inventory;
@@ -145,8 +138,7 @@ export const parseServer = (files: ServerFiles) => {
     kayraDir: kayraDir.value,
     versionFile: versionFile.value,
     hasSetup: files.setup !== undefined,
-    stackHosts: stackHosts(files.stacks.flatMap((stack) => Object.freeze(stack.compose ?? [])), domain),
     vars: vars.value,
-    files: { vars: files.vars, secrets: files.secrets, setup: files.setup, stacks: files.stacks.map((stack) => stack.name), appValues: files.appValues },
+    files: { vars: files.vars, secrets: files.secrets, setup: files.setup, appValues: files.appValues },
   });
 };

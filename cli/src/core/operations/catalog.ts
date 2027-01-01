@@ -212,7 +212,7 @@ export const operations = {
     input: z.strictObject({ offline: z.boolean().default(false).describe("Only what the fleet and OpenTofu's state say: reach no server") }),
   },
   validate: {
-    summary: "Check the fleet beyond its schemas: secrets, apps against their contract, stacks, routes.",
+    summary: "Check the fleet beyond its schemas: secrets, apps against their contract, redirects.",
     scope: "fleet",
     effect: "reads",
     kind: "query",

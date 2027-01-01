@@ -1,4 +1,4 @@
 ---
 kind: custom
-target: home
+target: hetzner
 domain: example.com

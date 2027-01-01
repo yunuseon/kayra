@@ -1,4 +1,4 @@
 ---
-kind: nas
+kind: custom
 target: home
 domain: example.com

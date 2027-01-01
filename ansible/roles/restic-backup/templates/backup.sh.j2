@@ -11,7 +11,7 @@ dumps='{{ restic_backup.dir }}/dumps'
 PGPASSWORD="$PG_PASSWORD_{{ db.name | upper }}" pg_dump --format=custom \
     --host={{ db.host }} --username={{ db.user }} --dbname={{ db.database }} \
     --file="${dumps}/{{ db.name }}.dump.tmp"
-# UGOS's ACLs override the umask: new files would be world-readable.
+# A directory's default ACL can override the umask: new files would be world-readable.
 chmod 600 "${dumps}/{{ db.name }}.dump.tmp"
 mv "${dumps}/{{ db.name }}.dump.tmp" "${dumps}/{{ db.name }}.dump"
 {% endfor %}

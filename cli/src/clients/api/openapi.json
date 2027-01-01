@@ -5347,7 +5347,7 @@
     },
     "/operations/validate": {
       "post": {
-        "summary": "Check the fleet beyond its schemas: secrets, apps against their contract, stacks, routes.",
+        "summary": "Check the fleet beyond its schemas: secrets, apps against their contract, redirects.",
         "operationId": "validate",
         "requestBody": {
           "required": true,
@@ -5407,7 +5407,7 @@
         },
         "responses": {
           "200": {
-            "description": "Check the fleet beyond its schemas: secrets, apps against their contract, stacks, routes.",
+            "description": "Check the fleet beyond its schemas: secrets, apps against their contract, redirects.",
             "content": {
               "application/json": {
                 "schema": {
@@ -7375,8 +7375,6 @@
             "type": "string",
             "enum": [
               "platform",
-              "edge",
-              "nas",
               "custom"
             ]
           },
@@ -7455,8 +7453,6 @@
                   "type": "string",
                   "enum": [
                     "platform",
-                    "edge",
-                    "nas",
                     "custom"
                   ]
                 },

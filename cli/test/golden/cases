@@ -6,20 +6,18 @@ provision-box | | provision box
 provision-forge | | provision forge
 setup-shop-test | | setup shop-test
 setup-shop-prod | | setup shop-prod
-setup-edge | | setup edge
+setup-gateway | | setup gateway
 setup-box | | setup box
 setup-forge | | setup forge
-setup-own | | setup own
 setup-shop-prod-verbose | | setup shop-prod --verbose
 plan-shop-prod | | plan shop-prod
 plan-box | | plan box
-plan-own | | plan own
 apps-shop-test | | apps shop-test
 apps-shop-prod | | apps shop-prod
-apps-edge | | apps edge
+apps-gateway | | apps gateway
 apps-forge | | apps forge
 deploy-shop-prod | | deploy shop-prod
-deploy-edge | | deploy edge
+deploy-gateway | | deploy gateway
 deploy-shop-prod-verbose-dry-run | | deploy shop-prod -v --dry-run
 up-shop-test | | up shop-test
 up-forge | | up forge
@@ -43,4 +41,4 @@ job-renovate-forge | | job forge renovate --no-prs
 app-deploy-box | | app deploy box shop
 app-check-shop | | app check .cache/apps/shop
 verify-forge | | verify forge
-verify-edge | | verify edge
+verify-gateway | | verify gateway

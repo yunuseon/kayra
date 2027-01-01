@@ -174,11 +174,8 @@
           }
         }
       },
-      "required": [
-        "watch"
-      ],
       "additionalProperties": {},
-      "description": "Gatus on this server, alerting through the notifier: every minute, what kayra derives for each server in watch (its logins, pages, app routes, deploy.<domain>/health; an edge's routes; certificates) with each name pinned to that server's address, plus extra checks (Gatus conditions, default [STATUS] == 200; server pins the name to that server's address)."
+      "description": "Gatus on this server, alerting through the notifier: every minute, what kayra derives for each server in watch (its logins, pages, app routes, deploy.<domain>/health; certificates) with each name pinned to that server's address, plus extra checks (Gatus conditions, default [STATUS] == 200; server pins the name to that server's address)."
     },
     "notifier": {
       "oneOf": [
@@ -205,7 +202,7 @@
           "additionalProperties": false
         }
       ],
-      "description": "Where alerts go — the deployer's (a failed deploy of an app's ref, a failed job) and the backup check's: kind ntfy, a message to topic on the ntfy server at url when an alert opens and when it is resolved; the token in notifier_ntfy_token."
+      "description": "Where alerts go — the deployer's (a failed deploy of an app's ref, a failed job) and the monitor's: kind ntfy, a message to topic on the ntfy server at url when an alert opens and when it is resolved; the token in notifier_ntfy_token."
     }
   },
   "additionalProperties": {},

@@ -40,7 +40,7 @@ servers/shop-prod/
 
 ```yaml
 # server.yml
-kind: platform             # platform (Traefik, Authelia, the deployer, apps) | edge | nas | custom (its setup.yml)
+kind: platform             # platform (Traefik, Authelia, the deployer, apps) | custom (its setup.yml)
 target: hetzner            # hetzner | multipass | home — gates cert source + /etc/hosts
 domain: shop.example.com
 age_key_file: ~/.config/sops/age/shop.txt   # optional: else SOPS's own default
@@ -57,12 +57,10 @@ apps:
   - an OpenTofu variable that is secret (a Hetzner token, a password) → `terraform:` in `secrets.yml`, reaching OpenTofu as `TF_VAR_*`; one that is not → a committed `terraform/terraform.tfvars`
   - which repos a server's Renovate keeps up to date → `renovate_repositories` in its `vars.yml`
   - a value that never varies is not a setting: write it where it is used
-- **Monitoring:** `monitor` in a platform, edge or custom server's `vars.yml` runs Gatus there (role `monitor`): it watches the servers in `monitor.watch` the way `kayra verify` does — logins, pages, app routes, `deploy.<domain>/health`, an edge's routes, certificates — plus `monitor.extra`, and alerts through the `notifier`. Two servers watching each other (the edge and one at home) notice each other's death.
-- **Backups:** `restic_backup` in a platform, NAS or custom server's `vars.yml` runs role `restic-backup` there: nightly restic over SFTP (`restic_backup.ssh`), the Postgres databases in `restic_backup.postgres` dumped first (each reached by its container name on its stack's network, password in `restic_backup_postgres_passwords`), pruned on Sundays by `restic_backup.keep`, and a monthly restore test, by hand `kayra backup test <server>`. Every path is mounted read-only and must exist. It runs after everything else a setup does, since the dumps join the networks of what runs there; a stack's named volume is backed up from `/var/lib/docker/volumes/<volume>/_data`.
-- `kind` picks the playbook (`ansible/playbooks/<kind>.yml` in kayra; `custom` has none but the server's [own](#a-servers-own-setup)); only `platform` servers run apps.
-  `edge` (e.g. `servers/edge/`) is a WireGuard tunnel into a private network plus Caddy in front of it — roles `wireguard` + `edge-proxy`, routes and keys in its `vars.yml` — and the outside eye on that network's backups (`backup-check`: hourly, reads each repository's newest snapshot and restore-test result over read-only HTTPS, an alert to the `notifier` when either goes stale or a test fails) and, with `ntfy` set, an ntfy server for the fleet's alerts (role `ntfy`: users, access and tokens as code, everything else denied; Caddy reaches it through an `edge_routes` entry to `ntfy:80`).
-  `nas` (`servers/nas/`) is a box whose OS belongs to its vendor (UGOS): the play writes nothing outside `nas_root` (`/volume2`) and asserts so before any change — no packages, users or system config, which a firmware update would reset; everything runs as containers. `/volume1` (media, homes) is never written; the backup reads from it (`restic_backup.paths`, mounted read-only, asserted to exist so Docker never creates one). Role `compose-stacks`: the services, one `servers/nas/stacks/<name>/compose.yaml` each, every image pinned, only what differs from the image's defaults plus an explicit `container_name` (the proxy's Caddyfile addresses containers by it) — the stack folder (compose file plus any config it mounts as `./…`, e.g. Homepage's dashboard, read-only) and an `.env` to `/volume2/docker/stacks/<name>/`, data mounted from where it already lives. Private images: `compose_registry_logins` in `secrets.yml` (`{registry, username, password}`), logged in with a Docker config inside the stacks' directory, never the host's. Role `restic-backup`: nightly restic over SFTP to a Hetzner Storage Box (`servers/nas/terraform/`, its own daily snapshots), Postgres dumped first, pruned on Sundays; a restore test monthly by cron (a twelfth of the data read each time) and by hand with `kayra backup test nas`, its result uploaded next to the repository.
-- `target: home` is a machine at home that nothing can create for us: no `terraform/`, a hand-written, committed `inventory.ini`, and otherwise treated like hetzner — SOPS required, changed only from `main`. A NAS is one; a VM on it another: for those, `kayra provision` builds the Ubuntu cloud image and a seed ISO from the same `cloud-init.yml.tpl` (plus a fixed address, `vm:` in `vars.yml`), imported into UGOS's VM app by hand.
+- **Monitoring:** `monitor` in a server's `vars.yml` runs Gatus there (role `monitor`): it watches the servers in `monitor.watch` the way `kayra verify` does — logins, pages, app routes, `deploy.<domain>/health`, certificates — plus `monitor.extra`, and alerts through the `notifier`. Two servers in different places watching each other notice each other's death.
+- **Backups:** `restic_backup` in a server's `vars.yml` runs role `restic-backup` there: nightly restic over SFTP (`restic_backup.ssh`), the Postgres databases in `restic_backup.postgres` dumped first (each reached by its container name on its project's network, password in `restic_backup_postgres_passwords`), pruned on Sundays by `restic_backup.keep`, and a monthly restore test, by hand `kayra backup test <server>`. Every path is mounted read-only and must exist. It runs after everything else a setup does, since the dumps join the networks of what runs there; a compose project's named volume is backed up from `/var/lib/docker/volumes/<volume>/_data`.
+- `kind` is `platform` (kayra sets up the platform, and the server's apps run on it) or `custom` (everything on it is the server's [own setup](#a-servers-own-setup)); only `platform` servers run apps.
+- `target: home` is a machine at home that nothing can create for us: no `terraform/`, a hand-written, committed `inventory.ini`, and otherwise treated like hetzner — SOPS required, changed only from `main`. For a VM there, `kayra provision` builds the Ubuntu cloud image and a seed ISO from the same `cloud-init.yml.tpl` (plus a fixed address, `vm:` in `vars.yml`), imported into the hypervisor by hand.
 - **Adopting a server we did not create** (it keeps its IP/type/price): `import {}` it into its `terraform/`, rebuild it from the Hetzner console/API, `kayra adopt <name>` (creates `deploy` as root, once), then `kayra deploy <name>`. `hcloud-server` ignores `user_data`/`ssh_keys`/`image` for exactly this — and so that a cloud-init edit never replaces a live server.
 - **Testing platform changes before merging:** `npm link @yunuseon/kayra` to the branch's checkout in the fleet, and `ref: <branch>` on the app entry, against a multipass server. Only a multipass server ever runs anything but a release: `require-main.sh` refuses a hetzner or home server while the fleet's kayra is a linked checkout.
 - **Hetzner servers only change from `main` as merged, with a released kayra.** Every kayra command deploys the local checkout; `require-main.sh` makes `provision`, `adopt`, `setup`, `apps` and `app purge` refuse a hetzner or home server unless the fleet's checkout is a clean `main` equal to `origin/main` (other servers' folders may be dirty — that is where test pointers live) and its kayra is the pinned package, not a link. A secrets edit for prod therefore goes through a PR before it is deployed. Never add a bypass: deploying a feature branch to prod once turned the platform's own checks off there.
@@ -87,7 +85,7 @@ servers/gateway/setup.yml    what this server runs
   vars_files:
     - "{{ server_dir }}/../defaults.yml"
     - "{{ server_dir }}/vars.yml"
-    - "{{ lookup('ansible.builtin.env', 'KAYRA_SECRETS') }}"
+    - "{{ lookup('ansible.builtin.env', 'KAYRA_SECRETS', default=undef('run this through kayra')) }}"
   roles: [common, docker, tunnel]   # common and docker are kayra's, tunnel the fleet's
 ```
 
@@ -103,6 +101,9 @@ holds as well: changed only from `main`, secrets opened for the run only,
 kayra's; steps 1 and 3 see kayra's alone. Of kayra's roles, `common` (packages,
 swap, SSH hardening, upgrades) and `docker` are meant to be used this way.
 
+- **`KAYRA_SECRETS`** names the run's copy of `secrets.yml`. Keep the
+  `default=undef(…)`: the fleet's checks open no secrets, and without it the lint
+  fails on the empty name.
 - **Its settings** go in the same `vars.yml` and `secrets.yml`. kayra does not
   know what they mean; it checks that `setup.yml` or one of the fleet's roles
   uses each, so a misspelt one is still refused. Check their values in the role.

@@ -43,7 +43,7 @@ const running = (read: Result<string, string>) => {
 
 /** Which kayra set the server up, once SSH answered: its version file, over SSH as the inventory says. */
 const recorded = (server: Server, network: Network, ssh: Reach) =>
-  ssh.kind === "open" && server.inventory !== undefined && server.versionFile !== undefined
+  ssh.kind === "open" && server.inventory !== undefined
     ? network.read(server.inventory, server.versionFile).then(running)
     : Promise.resolve(notAsked);
 

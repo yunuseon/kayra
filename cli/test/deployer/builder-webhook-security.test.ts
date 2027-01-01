@@ -6,7 +6,7 @@ import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { builderPublicHandler } from "../../src/server/builder/builder.ts";
+import { builderPublicHandler } from "../../src/deployer/build/builder.ts";
 import { shop } from "./support.ts";
 
 test("public webhooks do not expose invalid registration contents before authentication", async () => {

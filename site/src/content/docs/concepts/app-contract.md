@@ -7,10 +7,6 @@ An app provides its manifest, Compose files and Dockerfiles. Kayra owns the
 build and deployment pipeline. The app owns its readiness checks, migrations
 and the compatibility rules its consumers need.
 
-This page describes the default Compose path. Managed Swarm uses the same
-app description with additional rollout declarations and an exact-commit
-request. See [how rollouts work](../rollouts/).
-
 ## What happens when you push
 
 1. A push to the app's branch (usually `main`) starts a **run** for that
@@ -240,7 +236,7 @@ of them report healthy, and fails if one does not within three minutes.
 
 ## Databases and migrations
 
-For Compose, run migrations when the service that owns them starts. Keep
+Run migrations when the service that owns them starts. Keep
 schema changes compatible with the versions you may restore. A rollback runs
 previous code against the database's current schema.
 
@@ -252,7 +248,5 @@ For example, to replace a field without cutting off rollback:
 | Migrate | Backfill the new field and have consumers read and write the new representation while maintaining old-release compatibility. |
 | Contract | Remove the old field once all supported releases, workers and readers have stopped using it. |
 
-Managed Swarm can run declared, ordered migration steps from app images and
-recover them using app-supplied evidence. When releases cannot safely share
-the schema, declare maintenance and request the corresponding fleet grant.
-Follow the [managed rollout walkthrough](../../guides/managed-rollout/).
+When two releases cannot share the schema, an app that deploys blue/green says
+`overlap: false` ([deploying without a gap](../blue-green/)).

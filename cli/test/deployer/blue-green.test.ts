@@ -1,13 +1,13 @@
 import { deepStrictEqual, ok as assert, strictEqual } from "node:assert/strict";
 import { test } from "node:test";
-import { appProjects } from "../../src/contracts/app-copies.ts";
+import { appProjects } from "../../src/deployer/build/copies.ts";
 import { copyFile, copyMemory, copyRoutes, leftOver, liveCopy, parseAppContainers, parseBlueGreen, serving, withCandidate, type AppContainer, type BlueGreen, type Color } from "../../src/deployer/build/blue-green.ts";
-import { parseBundle, bundleWire } from "../../src/deployer/build/bundle.ts";
+import { parseBundle } from "../../src/deployer/build/bundle.ts";
 import { parseRoutes } from "../../src/deployer/build/routes.ts";
 import type { Answer, CopyEffects } from "../../src/deployer/runs/blue-green.ts";
 import { deploy, type Effects } from "../../src/deployer/runs/run.ts";
 import { ok } from "../../src/lib/result.ts";
-import { assess } from "../../src/server/platform/health.ts";
+import { assess } from "../../src/deployer/health.ts";
 import { commit, must, name, noCopies, shop } from "./support.ts";
 
 const app = name("shop");
@@ -50,7 +50,6 @@ test("a bundle carries blue_green there and back; without it, none", () => {
   deepStrictEqual(must(parseBundle(app, commit("a"), raw)).blueGreen, undefined);
   const bundle = must(parseBundle(app, commit("a"), { ...raw, blue_green: { services: { db: "stable" } } }));
   deepStrictEqual(bundle.blueGreen, { services: { db: "stable" }, overlap: true });
-  deepStrictEqual(must(parseBundle(app, commit("a"), at(JSON.stringify(bundleWire(bundle))))).blueGreen, bundle.blueGreen);
   strictEqual(parseBundle(app, commit("a"), { ...raw, blue_green: { services: { db: "shared" } } }).ok, false);
 });
 

@@ -4,11 +4,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { mock, test } from "node:test";
 import { appOwner, runId } from "../../src/deployer/brand.ts";
-import type { RunMeta } from "../../src/contracts/reporting.ts";
+import type { RunMeta } from "../../src/deployer/runs/records.ts";
 import { abandonInterruptedRuns, meta, writeMeta } from "../../src/deployer/runs/store.ts";
 import { commit, must, name } from "./support.ts";
 
-test("legacy startup abandons unfinished runs while preserving terminal and malformed records", () => {
+test("startup abandons unfinished runs while preserving terminal and malformed records", () => {
   const runs = mkdtempSync(join(tmpdir(), "kayra-abandon-"));
   const owner = appOwner(name("shop"));
   const queued: RunMeta = { id: must(runId("20261018T095848Z-0f9e8d")), owner, what: "deploy main", why: "push", state: "queued", started: "2026-10-18T09:58:48.000Z" };
@@ -32,7 +32,7 @@ test("legacy startup abandons unfinished runs while preserving terminal and malf
   }
 });
 
-test("legacy abandonment leaves directory read errors visible to startup", () => {
+test("abandoning leaves directory read errors visible to startup", () => {
   const dir = mkdtempSync(join(tmpdir(), "kayra-abandon-"));
   const runs = join(dir, "runs");
   try {

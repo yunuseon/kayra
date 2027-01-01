@@ -1,10 +1,10 @@
-import { colors, copyProject, type Color } from "../../contracts/app-copies.ts";
+import { colors, copyProject, type Color } from "./copies.ts";
 import { all, attempt, err, flatMap, ok } from "../../lib/result.ts";
 import { typed } from "../../lib/typed.ts";
 import { serviceName, type AppName, type ServiceName } from "../brand.ts";
 import { routeRule, type Route } from "./routes.ts";
 
-export type { Color } from "../../contracts/app-copies.ts";
+export type { Color } from "./copies.ts";
 
 /**
  * Blue/green: an app that says so in app.yml (`blue_green`) runs as two copies

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Contract tests for the existing Compose removal and purge scripts.
+# The scripts that register, remove and purge an app (scripts/server/).
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 root="$(cd "$here/../../.." && pwd)"
@@ -42,7 +42,7 @@ fixture() {
     PLATFORM="$tmp/$1"
     CALLS="$PLATFORM/calls"
     export PLATFORM CALLS
-    mkdir -p "$PLATFORM/bin" "$PLATFORM/apps" "$PLATFORM/removing" "$PLATFORM/removal-locks" "$PLATFORM/managed-apps" "$PLATFORM/app-secrets/shop" "$PLATFORM/runs/shop" "$PLATFORM/releases/shop" "$PLATFORM/data/shop" "$PLATFORM/data/other"
+    mkdir -p "$PLATFORM/bin" "$PLATFORM/apps" "$PLATFORM/removing" "$PLATFORM/removal-locks" "$PLATFORM/app-secrets/shop" "$PLATFORM/runs/shop" "$PLATFORM/releases/shop" "$PLATFORM/data/shop" "$PLATFORM/data/other"
     cp "$root/scripts/server/app-apply" "$root/scripts/server/app-remove" "$root/scripts/server/app-purge" "$root/scripts/server/app-restore" "$PLATFORM/bin/"
     printf 'APPS_DIR=%s/data\n' "$PLATFORM" > "$PLATFORM/.env"
     : > "$PLATFORM/apps/shop.json"
@@ -89,7 +89,7 @@ for script in app-remove app-purge app-restore; do
         test -e "$PLATFORM/data/other/keep"
     done
 done
-echo '  ✓ lifecycle scripts reject invalid and traversal names before Docker or file changes'
+echo '  ✓ the scripts reject invalid and traversal names before Docker or file changes'
 
 fixture valid-name-edges
 : > "$PLATFORM/apps/a-0-.json"
@@ -162,17 +162,3 @@ if VOLUMES='shop_db' REMOVE_EXIT=1 bash "$PLATFORM/bin/app-purge" shop > "$PLATF
 fi
 test "$(cat "$CALLS")" = $'volume ls -q --filter label=com.docker.compose.project=shop\nvolume rm shop_db'
 echo '  ✓ a failed Docker volume removal is reported'
-
-fixture managed
-rm "$PLATFORM/apps/shop.json"
-touch "$PLATFORM/managed-apps/shop.json"
-for script in app-apply app-remove app-purge; do
-    if bash "$PLATFORM/bin/$script" shop < /dev/null > "$PLATFORM/output" 2>&1; then
-        echo "  ✗ $script accepted a coordinator-owned app" >&2
-        exit 1
-    fi
-    grep -q 'deployment coordinator owns shop' "$PLATFORM/output"
-    test ! -s "$CALLS"
-    test -e "$PLATFORM/app-secrets/shop/secret"
-done
-echo '  ✓ legacy mutations refuse names owned by the coordinator'

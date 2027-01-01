@@ -23,7 +23,6 @@ The engine only: it knows no fleet and no app by name. A fleet is the directory 
 | Path | Concern |
 |---|---|
 | `ansible/`, `compose/`, `terraform/`, `cloud-init.yml.tpl`, `hosts.conf` | The platform: Traefik, Authelia, Registry, BuildKit, the builder and the deployer, Ansible roles, OpenTofu modules, cloud-init |
-| `cli/src/contracts/`, `cli/src/server/` | Shared validated contracts; platform, builder, deployment coordinator and runtime modules; trusted wiring in `server/composition/` |
 | `cli/src/deployer/` | The deployer: the builder and deployer daemons and their `ctl` — the one pipeline every app runs |
 | `ci/` | The compose-policy tests, the checks (`ci/checks/`) |
 | `cli/` | kayra, the CLI: every server's lifecycle — the only layer that touches both host setup and apps |
@@ -214,7 +213,7 @@ Rules that keep apps untrusted-safe:
 
 Operators' version: the site's `site/src/content/docs/concepts/blue-green.mdx`. The pure part is `cli/src/deployer/build/blue-green.ts`, the run `cli/src/deployer/runs/blue-green.ts`. Without the key a deploy is exactly the in-place one.
 
-- **Three compose projects:** `<app>` holds what both copies share (`stable`: its volumes never move), `<app>_blue` and `<app>_green` a copy each. An app's name has no underscore, so these are nobody else's. Whatever looks an app's containers up by project asks for all three (`appProjects` in `cli/src/contracts/app-copies.ts`; `app-remove`, `app-restore`, `verify.sh` by hand).
+- **Three compose projects:** `<app>` holds what both copies share (`stable`: its volumes never move), `<app>_blue` and `<app>_green` a copy each. An app's name has no underscore, so these are nobody else's. Whatever looks an app's containers up by project asks for all three (`appProjects` in `cli/src/deployer/build/copies.ts`; `app-remove`, `app-restore`, `verify.sh` by hand).
 - **`/opt/platform/traefik/dynamic/app_<app>.yml` is the one record of which copy is live.** Written beside and renamed, so Traefik never reads half a file. Never keep a second record: a deployer that was killed reads this one at its start and removes the other copy (`clearCopies`).
 - **An error in one file of that directory stops Traefik reading all of it**, the platform's own middlewares included: it keeps what it had, and has nothing after a restart. So the file is generated from checked brands only, never with an empty `routers` or `services`.
 - **A copy's file is derived from the admitted config**, after `compose-policy.sh` passed it and `blue-green-policy.sh` passed the arrangement. Never admit one document and run another.

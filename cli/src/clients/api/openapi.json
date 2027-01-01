@@ -9564,6 +9564,16 @@
                         "passed"
                       ]
                     },
+                    "problems": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "unchecked": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
                     "servers": {
                       "type": "array",
                       "items": {
@@ -9631,6 +9641,8 @@
                   },
                   "required": [
                     "result",
+                    "problems",
+                    "unchecked",
                     "servers"
                   ],
                   "additionalProperties": false
@@ -11943,6 +11955,16 @@
               "passed"
             ]
           },
+          "problems": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "unchecked": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
           "servers": {
             "type": "array",
             "items": {
@@ -12010,6 +12032,8 @@
         },
         "required": [
           "result",
+          "problems",
+          "unchecked",
           "servers"
         ],
         "additionalProperties": false

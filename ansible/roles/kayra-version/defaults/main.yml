@@ -1,5 +1,4 @@
 ---
-# A NAS's play sets it under nas_root, which it writes nothing outside of.
-# `kayra status` reads <kayra_dir>/version from the same place (versionFile in
-# cli/src/core/fleet/parse.ts).
+# kayra passes the server's own (kayraDirOf in cli/src/core/fleet/parse.ts):
+# kayra_dir in vars.yml, under nas_root on a NAS. `kayra status` reads it there.
 kayra_dir: /opt/kayra

@@ -1,6 +1,6 @@
 import type { z } from "zod";
-import { err, ok } from "../../lib/result.ts";
-import { isAnsibleVariable, settings, type ServerKind } from "./settings.ts";
+import { err, map, ok } from "../../lib/result.ts";
+import { isAnsibleVariable, settings, varsSchema, type ServerKind } from "./settings.ts";
 import { closest } from "../../lib/closest.ts";
 
 const suggestion = (key: string, known: readonly string[]) => {
@@ -32,12 +32,29 @@ export const checkSettings = (
   values: Readonly<Record<string, unknown>>,
   schema: z.ZodType,
   known: readonly string[],
+  unknownKey = "is not a setting",
 ) => {
   const leaked = Object.keys(values).find((key) => secretNames.includes(key));
   if (leaked !== undefined) return err(`${file}: '${leaked}' is a secret — it goes in secrets.yml`);
   const own = Object.fromEntries(Object.entries(values).filter(([key]) => !isAnsibleVariable(key)));
   const parsed = schema.safeParse(own);
-  return parsed.success ? ok<Readonly<Record<string, unknown>>>(values) : err(firstIssue(file, parsed.error, known, "is not a setting"));
+  return parsed.success ? ok<Readonly<Record<string, unknown>>>(values) : err(firstIssue(file, parsed.error, known, unknownKey));
+};
+
+/** Whether a text uses a variable: names it as a whole word. */
+export const uses = (text: string, key: string) => new RegExp(`\\b${key}\\b`).test(text);
+
+/**
+ * vars.yml: the kind's settings, and with a setup.yml whatever that playbook
+ * and the fleet's roles use. kayra does not know what those mean, so it checks
+ * only that something reads them: a typo is still an error.
+ */
+export const checkVars = (values: Readonly<Record<string, unknown>>, kind: ServerKind, setup: string | undefined) => {
+  const known = knownSettings(kind);
+  const ofSetup = (key: string) => setup !== undefined && !known.includes(key) && !secretNames.includes(key) && uses(setup, key);
+  const kayras = Object.fromEntries(Object.entries(values).filter(([key]) => !ofSetup(key)));
+  const unknown = setup === undefined ? "is not a setting" : "is not a setting, and neither setup.yml nor the fleet's roles use it";
+  return map(checkSettings("vars.yml", kayras, varsSchema(kind), known, unknown), () => values);
 };
 
 /** The names a kind's vars.yml may set. */

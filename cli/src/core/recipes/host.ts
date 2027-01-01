@@ -1,5 +1,7 @@
+import { basename } from "node:path";
+import { within } from "../fleet/brand.ts";
 import type { Server } from "../fleet/model.ts";
-import { partOf, run, type Plan, type Step } from "../plan/model.ts";
+import { partOf, run, type Arg, type Plan, type Step } from "../plan/model.ts";
 import { err, map, ok } from "../../lib/result.ts";
 import { ansibleEnv, ansiblePath, appSubdomains, certs, collections, fleetEnv, fromMain, inventory, latestState, monitorEndpoints, needing, reachable, script, sequence, terraform, withSecrets, withVariables, type Engine } from "./steps.ts";
 import { apps } from "./apps.ts";
@@ -20,15 +22,18 @@ export const provision = (engine: Engine, server: Server) =>
     ]),
   );
 
-/** The playbook for the server's kind, as setup runs it; plan adds check mode. It records which kayra ran it (the kayra-version role). */
-const hostPlaybook = (engine: Engine, server: Server, extra: readonly string[] = []) =>
+/** Where a playbook's roles come from: kayra's alone, or the fleet's first and then kayra's. */
+type Roles = "kayra" | "fleet";
+
+/** One of a server's playbooks, as setup runs it; plan adds check mode. */
+const playbook = (engine: Engine, server: Server, file: string, roles: Roles, extra: readonly Arg[]) =>
   withSecrets(run(
-    `Host layer · ${server.kind}.yml${extra.includes("--check") ? ", check mode" : ""}`,
+    `Host layer · ${basename(file)}${extra.includes("--check") ? ", check mode" : ""}`,
     [
       "ansible-playbook",
       "-i",
       inventory(server),
-      ansiblePath(engine, "playbooks", `${server.kind}.yml`),
+      file,
       "-e",
       `server=${server.name}`,
       "-e",
@@ -37,15 +42,33 @@ const hostPlaybook = (engine: Engine, server: Server, extra: readonly string[] =
       `domain=${server.domain}`,
       "-e",
       `target=${server.target}`,
-      "-e",
-      `kayra_version=${engine.version}`,
-      ...(server.vars["monitor"] === undefined ? [] : ["-e", monitorEndpoints(engine, server)]),
       ...extra,
     ],
-    ansibleEnv(engine, {}),
+    ansibleEnv(engine, roles === "kayra" ? {} : { ANSIBLE_ROLES_PATH: `${within(engine.fleet, "roles")}:${ansiblePath(engine, "roles")}` }),
   ), server);
 
-/** The host layer: the playbook for the server's kind. */
+/**
+ * A server's playbooks in order: its kind's, its own setup.yml, then kayra's
+ * finish.yml (the backup, which needs the networks of what setup.yml runs,
+ * the monitor, and the record of which kayra ran). Apart, so that a role of
+ * the fleet's never stands in for kayra's own in a play of kayra's.
+ */
+const hostPlaybooks = (engine: Engine, server: Server, extra: readonly string[] = []) =>
+  Object.freeze([
+    ...(server.kind === "custom" ? [] : [playbook(engine, server, ansiblePath(engine, "playbooks", `${server.kind}.yml`), "kayra", extra)]),
+    ...(server.hasSetup ? [playbook(engine, server, within(server.dir, "setup.yml"), "fleet", extra)] : []),
+    playbook(engine, server, ansiblePath(engine, "playbooks", "finish.yml"), "kayra", [
+      "-e",
+      `server_kind=${server.kind}`,
+      "-e",
+      `kayra_version=${engine.version}`,
+      ...(server.kayraDir === undefined ? [] : ["-e", `kayra_dir=${server.kayraDir}`]),
+      ...(server.vars["monitor"] === undefined ? [] : ["-e", monitorEndpoints(engine, server)]),
+      ...extra,
+    ]),
+  ]);
+
+/** The host layer: the server's playbooks. */
 export const setup = (engine: Engine, server: Server) =>
   ok<Plan>(
     partOf("setup", [
@@ -56,13 +79,13 @@ export const setup = (engine: Engine, server: Server) =>
         : []),
       ...reachable(engine, server),
       collections(engine, {}),
-      hostPlaybook(engine, server),
+      ...hostPlaybooks(engine, server),
     ]),
   );
 
 /**
  * What provision and setup would change, changing nothing: OpenTofu's plan and
- * the playbook in check mode, with diffs (files holding secrets say only that
+ * the playbooks in check mode, with diffs (files holding secrets say only that
  * they would change). From any checkout: it previews a branch against a server.
  */
 export const preview = (engine: Engine, server: Server) =>
@@ -76,7 +99,7 @@ export const preview = (engine: Engine, server: Server) =>
         ]
       : []),
     collections(engine, {}),
-    hostPlaybook(engine, server, ["--check", "--diff"]),
+    ...hostPlaybooks(engine, server, ["--check", "--diff"]),
     { kind: "note", text: `kayra plan changed nothing on ${server.name}: the changed tasks above are what kayra setup would do.` },
   ]);
 

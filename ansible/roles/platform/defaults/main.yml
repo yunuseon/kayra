@@ -25,6 +25,7 @@ acme_dns_token: ""
 # The token the builder clones app repos with and the deployer posts commit
 # statuses with (Contents read, Commit statuses write).
 git_token: ""
+tokens_from_setup: []
 # The secret forges sign webhooks with (deploy.<domain>/hook/<app>).
 webhook_secret: ""
 # What a monitor shows to read deploy.<domain>/health; empty, there is no such page.

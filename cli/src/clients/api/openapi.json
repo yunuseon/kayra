@@ -7376,7 +7376,8 @@
             "enum": [
               "platform",
               "edge",
-              "nas"
+              "nas",
+              "custom"
             ]
           },
           "target": {
@@ -7455,7 +7456,8 @@
                   "enum": [
                     "platform",
                     "edge",
-                    "nas"
+                    "nas",
+                    "custom"
                   ]
                 },
                 "target": {

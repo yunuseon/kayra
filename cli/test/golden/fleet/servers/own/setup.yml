@@ -1,0 +1,4 @@
+---
+- name: The server this fleet sets up itself
+  hosts: servers
+  roles: [tunnel]

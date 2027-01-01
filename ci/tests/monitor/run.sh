@@ -47,6 +47,13 @@ for server in edge shop; do
     if [ "$got" = "$want" ]; then echo "  ✓ ${server}"; else echo "  ✗ ${server}"; diff <(echo "$want") <(echo "$got") || true; status=1; fi
 done
 if FLEET_ROOT="$fleet" bash "$script" nas 2>/dev/null | jq -e '.monitor_endpoints == []' >/dev/null; then echo "  ✓ nas: no monitor, nothing"; else echo "  ✗ nas"; status=1; fi
+mkdir -p "${fleet}/servers/own"
+printf 'kind: custom\ntarget: home\ndomain: own.test\n' > "${fleet}/servers/own/server.yml"
+echo 'own ansible_host=10.0.0.3 ansible_user=deploy' > "${fleet}/servers/own/inventory.ini"
+printf 'monitor:\n  watch: [own]\n' > "${fleet}/servers/nas/vars.yml"
+if said="$(FLEET_ROOT="$fleet" bash "$script" nas 2>&1)"; then echo "  ✗ a watched custom server passes, watching nothing"; status=1
+elif grep -q 'monitor.extra, each with server: own' <<< "$said"; then echo "  ✓ a watched custom server is refused, and told where its pages go"
+else echo "  ✗ a watched custom server: ${said}"; status=1; fi
 printf 'monitor:\n  watch: [nowhere]\n' > "${fleet}/servers/nas/vars.yml"
 if FLEET_ROOT="$fleet" bash "$script" nas >/dev/null 2>&1; then echo "  ✗ an unknown watched server passes"; status=1; else echo "  ✓ an unknown watched server is refused"; fi
 exit "$status"

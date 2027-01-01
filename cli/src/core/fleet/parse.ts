@@ -1,8 +1,8 @@
 import type { z } from "zod";
 import { absolutePath, ageKeyFile, host, sshDefaultPort, keyFile, port, remotePath, sshUser, within, type Domain } from "./brand.ts";
 import { err, flatMap, map, ok, type Result } from "../../lib/result.ts";
-import { serverSchema, varsSchema } from "./settings.ts";
-import { checkSettings, knownSettings } from "./shape.ts";
+import { serverSchema, type ServerKind } from "./settings.ts";
+import { checkVars } from "./shape.ts";
 import type { App, Inventory, Server, ServerFiles } from "./model.ts";
 import { isEncrypted } from "./secrets.ts";
 import { typed } from "../../lib/typed.ts";
@@ -83,6 +83,14 @@ const appValuesProblem = (appValues: ServerFiles["appValues"]) =>
     )
     .find((problem) => problem !== undefined);
 
+/** Where kayra records on a server which kayra set it up: the one place that says so, to setup (-e kayra_dir) and to status. */
+const kayraDirOf = (kind: ServerKind, vars: Fields) => {
+  const nasRoot = vars["nas_root"];
+  const own = vars["kayra_dir"];
+  if (kind === "nas") return typeof nasRoot === "string" ? flatMap(remotePath(nasRoot), (dir) => remotePath(`${dir}/.kayra`)) : ok(undefined);
+  return remotePath(typeof own === "string" ? own : "/opt/kayra");
+};
+
 /** What every command may rely on, checked for every server whenever the fleet loads. */
 export const parseServer = (files: ServerFiles) => {
   const descriptor = fields(files.descriptor);
@@ -95,6 +103,8 @@ export const parseServer = (files: ServerFiles) => {
   if (target === "home" && files.inventory === undefined)
     return err("target home needs a hand-written inventory.ini next to it");
   if (target !== "home" && !files.hasTerraform) return err("no terraform/ next to it");
+  if (kind === "custom" && files.setup === undefined)
+    return err("kind custom needs a setup.yml next to it: the playbook that sets this server up");
   if (files.vars === undefined) return err("no vars.yml next to it");
   if (files.secrets === undefined) return err("no secrets.yml next to it");
   if (isEncrypted(files.vars)) return err("vars.yml is encrypted; it holds settings only — secrets go in secrets.yml");
@@ -106,19 +116,15 @@ export const parseServer = (files: ServerFiles) => {
   if (appValues !== undefined) return err(appValues);
   const vars = fields(files.vars);
   if (!vars.ok) return err(`vars.yml ${vars.error}`);
-  const varsChecked = checkSettings("vars.yml", vars.value, varsSchema(kind), knownSettings(kind));
+  const varsChecked = checkVars(vars.value, kind, files.setup);
   if (!varsChecked.ok) return varsChecked;
   const backup = mapping(vars.value["restic_backup"])?.["dir"];
   const backupDir = typeof backup === "string" ? remotePath(backup) : ok(undefined);
   if (!backupDir.ok) return err(`vars.yml: restic_backup.dir ${backupDir.error}`);
-  const nasRoot = vars.value["nas_root"];
-  const versionFile =
-    kind !== "nas"
-      ? remotePath("/opt/kayra/version")
-      : typeof nasRoot === "string"
-        ? flatMap(remotePath(nasRoot), (dir) => remotePath(`${dir}/.kayra/version`))
-        : ok(undefined);
-  if (!versionFile.ok) return err(`vars.yml: nas_root ${versionFile.error}`);
+  const kayraDir = kayraDirOf(kind, vars.value);
+  if (!kayraDir.ok) return err(`vars.yml: ${kind === "nas" ? "nas_root" : "kayra_dir"} ${kayraDir.error}`);
+  const versionFile = kayraDir.value === undefined ? ok(undefined) : remotePath(`${kayraDir.value}/version`);
+  if (!versionFile.ok) return versionFile;
   const inventory = files.inventory === undefined ? ok(undefined) : inventoryOf(files.inventory);
   if (!inventory.ok) return inventory;
   const declared: unknown = descriptor.value["apps"];
@@ -136,9 +142,11 @@ export const parseServer = (files: ServerFiles) => {
     usesAcmeDns: typeof vars.value["acme_dns"] === "string" && vars.value["acme_dns"] !== "",
     inventory: inventory.value,
     backupDir: backupDir.value,
+    kayraDir: kayraDir.value,
     versionFile: versionFile.value,
+    hasSetup: files.setup !== undefined,
     stackHosts: stackHosts(files.stacks.flatMap((stack) => Object.freeze(stack.compose ?? [])), domain),
     vars: vars.value,
-    files: { vars: files.vars, secrets: files.secrets, stacks: files.stacks.map((stack) => stack.name), appValues: files.appValues },
+    files: { vars: files.vars, secrets: files.secrets, setup: files.setup, stacks: files.stacks.map((stack) => stack.name), appValues: files.appValues },
   });
 };

@@ -37,8 +37,11 @@ export type Server = {
   readonly inventory: Inventory | undefined;
   /** vars.yml's restic_backup.dir, where the backup stack runs. */
   readonly backupDir: RemotePath | undefined;
-  /** Where setup records which kayra set it up (the kayra-version role): under nas_root on a NAS, which has no default. */
+  /** Where kayra keeps its own file on the server, the version that set it up: under nas_root on a NAS, which has no default. */
+  readonly kayraDir: RemotePath | undefined;
   readonly versionFile: RemotePath | undefined;
+  /** It has a setup.yml: the server's own playbook, run after its kind's. */
+  readonly hasSetup: boolean;
   /** What the server's own stacks route (their Traefik Host rules), relative to its domain where under it. */
   readonly stackHosts: readonly string[];
   /** vars.yml, parsed. */
@@ -47,6 +50,8 @@ export type Server = {
   readonly files: {
     readonly vars: string;
     readonly secrets: string;
+    /** setup.yml and the fleet's roles as one text, to see which keys they use; undefined without a setup.yml. */
+    readonly setup: string | undefined;
     /** The folders under stacks/. */
     readonly stacks: readonly string[];
     readonly appValues: ServerFiles["appValues"];
@@ -66,6 +71,8 @@ export type ServerFiles = {
   readonly vars: string | undefined;
   readonly secrets: string | undefined;
   readonly inventory: string | undefined;
+  /** setup.yml and the fleet's roles (roles/) as one text; undefined without a setup.yml. */
+  readonly setup: string | undefined;
   readonly hasTerraform: boolean;
   /** Each folder under stacks/, by name, with its compose.yaml where it has one. */
   readonly stacks: readonly { readonly name: string; readonly compose: string | undefined }[];

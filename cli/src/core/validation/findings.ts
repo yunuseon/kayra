@@ -4,6 +4,7 @@ import { closest } from "../../lib/closest.ts";
 import { count } from "../text/plural.ts";
 import { mapping as fields } from "../../lib/yaml.ts";
 import { subdomain } from "../fleet/brand.ts";
+import { uses } from "../fleet/shape.ts";
 import { typed } from "../../lib/typed.ts";
 
 /** A secrets file as validate could read it; a missing one holds no values. */
@@ -20,6 +21,8 @@ export type Facts = {
   readonly vars: Readonly<Record<string, unknown>>;
   /** vars.yml as written, to see which secrets it uses. */
   readonly varsText: string;
+  /** setup.yml and the fleet's roles as one text, for the same; undefined without a setup.yml. */
+  readonly setupText: string | undefined;
   /** secrets.yml's own (the host's) secrets, each value a stand-in of its type. */
   readonly secrets: Secrets;
   /** undefined where secrets.yml is plaintext (a multipass server's). */
@@ -63,7 +66,7 @@ const strings = (value: unknown) =>
 const secretSettingNames = (kind: ServerKind) =>
   Object.freeze(settings.filter((each) => each.secret && each.kinds.includes(kind)).map((each) => each.name));
 
-/** secrets.yml: known secrets typed; anything else must be a helper vars.yml uses. */
+/** secrets.yml: known secrets typed; anything else must be used: by vars.yml, or by the server's own setup. */
 const secretsFindings = (facts: Facts) => {
   if (facts.secrets.kind === "locked") return typed<readonly Finding[]>([unchecked(`secrets.yml not checked: ${facts.secrets.reason}`, facts.secrets.hint)]);
   const values = facts.secrets.values;
@@ -74,15 +77,15 @@ const secretsFindings = (facts: Facts) => {
   const known = secretSettingNames(facts.server.kind);
   const unused = Object.keys(values)
     .filter((key) => !known.includes(key) && !key.startsWith("ansible_"))
-    .filter((key) => !new RegExp(`\\b${key}\\b`).test(facts.varsText))
+    .filter((key) => !uses(`${facts.varsText}\n${facts.setupText ?? ""}`, key))
     .map((key) => {
       const meant = closest(key, known);
       return problem(
-        `secrets.yml: '${key}' is no secret of ${/^[aeiou]/.test(facts.server.kind) ? "an" : "a"} ${facts.server.kind} server, and vars.yml does not use it`,
-        meant === undefined ? "remove it, or use it in vars.yml" : `did you mean '${meant}'?`,
+        `secrets.yml: '${key}' is no secret of ${/^[aeiou]/.test(facts.server.kind) ? "an" : "a"} ${facts.server.kind} server, and ${facts.setupText === undefined ? "vars.yml does not use it" : "neither vars.yml nor its setup uses it"}`,
+        meant === undefined ? `remove it, or use it in ${facts.setupText === undefined ? "vars.yml" : "vars.yml or setup.yml"}` : `did you mean '${meant}'?`,
       );
     });
-  return holds([...typeProblems, ...unused], `secrets.yml: ${count(Object.keys(values).length, "secret")}, each a setting or used by vars.yml`);
+  return holds([...typeProblems, ...unused], `secrets.yml: ${count(Object.keys(values).length, "secret")}, each a setting or used by ${facts.setupText === undefined ? "vars.yml" : "vars.yml or setup.yml"}`);
 };
 
 /** secrets.yml is encrypted to exactly the age recipients .sops.yaml names for it. */

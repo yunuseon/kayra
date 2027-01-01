@@ -11,7 +11,7 @@
 # The platform lives in /opt/platform and knows no app by name. Apps live in
 # /opt/apps/<name> and register through /opt/platform/bin/app-apply.
 #
-# server, server_dir, domain, target and kayra_version are passed via -e.
+# server, server_dir, domain and target are passed via -e.
 # Platform vars (git_token, webhook_secret, etc.) come from
 # servers/<server>/vars.yml.
 #
@@ -50,24 +50,10 @@
     - role: compose-stacks
       become: true
       when: compose_stacks is defined
-    # After the stacks: the databases it dumps are on their networks.
-    - role: restic-backup
-      become: true
-      when: restic_backup is defined
     - role: forgejo-config
       when: forgejo_config is defined
-    - role: monitor
-      become: true
-      when: monitor is defined
-      vars:
-        monitor_page: true
 
   post_tasks:
-    - name: Record which kayra set this server up
-      ansible.builtin.import_role:
-        name: kayra-version
-      become: true
-
     - name: Show platform status
       ansible.builtin.debug:
         msg: |

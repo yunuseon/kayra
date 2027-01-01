@@ -1,0 +1,7 @@
+{"argv":["bash","<kayra>/scripts/local/require-main.sh","own"],"env":{"FLEET_ROOT":"<fleet>"}}
+{"argv":["bash","<kayra>/scripts/local/home-reach.sh","own","custom"],"env":{"FLEET_ROOT":"<fleet>"}}
+{"argv":["ansible-galaxy","collection","install","-r","<kayra>/ansible/requirements.yml"],"env":{}}
+{"argv":["ansible-playbook","-i","<fleet>/servers/own/inventory.ini","<fleet>/servers/own/setup.yml","-e","server=own","-e","server_dir=<fleet>/servers/own","-e","domain=example.com","-e","target=home"],"env":{"ANSIBLE_CONFIG":"<kayra>/ansible/ansible.cfg","ANSIBLE_ROLES_PATH":"<fleet>/roles:<kayra>/ansible/roles"}}
+{"argv":["ansible-playbook","-i","<fleet>/servers/own/inventory.ini","<kayra>/ansible/playbooks/finish.yml","-e","server=own","-e","server_dir=<fleet>/servers/own","-e","domain=example.com","-e","target=home","-e","server_kind=custom","-e","kayra_version=<version>","-e","kayra_dir=/data/.kayra"],"env":{"ANSIBLE_CONFIG":"<kayra>/ansible/ansible.cfg"}}
+--- stdout
+--- exit 0

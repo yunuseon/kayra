@@ -20,6 +20,7 @@ const facts = (overrides: Partial<Facts>): Facts => ({
   server: shop,
   vars: {},
   varsText: "",
+  setupText: undefined,
   secrets: { kind: "readable", values: {} },
   recipients: undefined,
   stackDirs: [],
@@ -47,6 +48,10 @@ test("a secret is a known one, or a helper vars.yml uses", () => {
   deepStrictEqual(problems({ secrets: { kind: "readable", values: { gti_token: "t", stray: "s" } } }), [
     "✗ secrets.yml: 'gti_token' is no secret of a platform server, and vars.yml does not use it → did you mean 'git_token'?",
     "✗ secrets.yml: 'stray' is no secret of a platform server, and vars.yml does not use it → remove it, or use it in vars.yml",
+  ]);
+  const own = { secrets: { kind: "readable", values: { tunnel_key: "k", tunel_psk: "p" } }, setupText: "key: '{{ tunnel_key }}' psk: '{{ tunnel_psk }}'" } as const;
+  deepStrictEqual(problems(own), [
+    "✗ secrets.yml: 'tunel_psk' is no secret of a platform server, and neither vars.yml nor its setup uses it → remove it, or use it in vars.yml or setup.yml",
   ]);
   deepStrictEqual(problems({ secrets: { kind: "locked", reason: "is not valid YAML", hint: "fix it" } }), [
     "· secrets.yml not checked: is not valid YAML → fix it",

@@ -9,9 +9,11 @@ setup-shop-prod | | setup shop-prod
 setup-edge | | setup edge
 setup-box | | setup box
 setup-forge | | setup forge
+setup-own | | setup own
 setup-shop-prod-verbose | | setup shop-prod --verbose
 plan-shop-prod | | plan shop-prod
 plan-box | | plan box
+plan-own | | plan own
 apps-shop-test | | apps shop-test
 apps-shop-prod | | apps shop-prod
 apps-edge | | apps edge

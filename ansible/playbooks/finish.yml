@@ -1,0 +1,27 @@
+---
+# =============================================================================
+# Finish playbook — what kayra runs on any server, last: after the playbook of
+# its kind and the server's own setup.yml, whose networks the backup's database
+# dumps join. The backup and the monitor where vars.yml asks for them, then
+# which kayra set the server up, so only a setup that got this far records it.
+#
+# Usage: kayra setup <server>
+# =============================================================================
+
+- name: Backup, monitor, version
+  hosts: servers
+  become: true
+
+  vars_files:
+    - "{{ server_dir }}/../defaults.yml"
+    - "{{ server_dir }}/vars.yml"
+    - "{{ lookup('ansible.builtin.env', 'KAYRA_SECRETS', default=undef('kayra opens secrets.yml: run this playbook through kayra')) }}"
+
+  roles:
+    - role: restic-backup
+      when: restic_backup is defined
+    - role: monitor
+      when: monitor is defined
+      vars:
+        monitor_page: "{{ server_kind == 'platform' }}"
+    - kayra-version

@@ -3,8 +3,8 @@ import { typed } from "../../lib/typed.ts";
 import { appNameSchema, domainSchema, periodSchema, repoPathSchema, repoUrlSchema, routePathSchema, serviceNameSchema, subdomainSchema } from "./brand.ts";
 import { serverTargets } from "./model.ts";
 
-/** The server kinds, each with its playbook; settings say which kinds read them. */
-export const serverKinds = ["platform", "edge", "nas"] as const;
+/** The server kinds, each with its playbook (custom: the server's own setup.yml); settings say which kinds read them. */
+export const serverKinds = ["platform", "edge", "nas", "custom"] as const;
 export type ServerKind = (typeof serverKinds)[number];
 
 /**
@@ -38,6 +38,7 @@ const texts = z.array(z.string());
 const platform: readonly ServerKind[] = ["platform"];
 const edge: readonly ServerKind[] = ["edge"];
 const nas: readonly ServerKind[] = ["nas"];
+const custom: readonly ServerKind[] = ["custom"];
 
 /** Nested settings check the fields they know and allow others: a typo is caught at the top. */
 // eslint-disable-next-line functional/prefer-immutable-types -- a Zod schema: immutable once built, but a class the rule cannot see into
@@ -46,7 +47,7 @@ const record = (fields: Readonly<Record<string, z.ZodType>>) => z.looseObject(fi
 export const settings: readonly Setting[] = [
   // Every kind that serves HTTPS
   setting("acme_email", ["platform", "edge"], text, "The Let's Encrypt account contact: expiry warnings land here."),
-  setting("docker_version", ["platform", "edge"], text, "The Docker CE major the docker role pins and holds, as an apt version glob (default 5:29*)."),
+  setting("docker_version", ["platform", "edge", "custom"], text, "The Docker CE major the docker role pins and holds, as an apt version glob (default 5:29*)."),
 
   // platform: the platform role
   setting("authelia_policy", platform, z.enum(["one_factor", "two_factor"]), "What Authelia asks of staff: two_factor (default) or one_factor."),
@@ -61,6 +62,7 @@ export const settings: readonly Setting[] = [
     z.record(domainSchema, subdomainSchema),
     "Other domains that only send visitors here, each to a host of the server's domain: example.de: www sends https://example.de/x?y and https://www.example.de/x?y to https://www.<domain>/x?y, permanently, path and query kept. Their DNS is the fleet's: both names must point at the server before setup, or their certificates fail.",
   ),
+  setting("tokens_from_setup", platform, z.array(z.enum(["GIT_TOKEN", "RENOVATE_TOKEN"])), "Tokens the server's own setup.yml writes to /opt/platform/platform-secrets/, e.g. because its own forge mints them, instead of git_token and renovate_token in secrets.yml."),
   setting("webhooks", platform, z.boolean(), "Whether a push webhook may start a deploy at once: true (default) serves deploy.<domain>/hook/<app>; false serves no such endpoint, and pushes deploy by deploy_poll."),
   setting("deploy_poll", platform, text, "When the deployer looks for pushes no webhook brought, as a five-field cron spec in the server's time (default hourly: 17 * * * *)."),
   setting("renovate_repositories", platform, texts, "owner/repo of the repos this server's Renovate job keeps up to date; the job runs only where the list is not empty."),
@@ -104,7 +106,7 @@ export const settings: readonly Setting[] = [
   setting("nas_root", nas, text, "The only directory the NAS play writes in, asserted before any change (e.g. /volume2)."),
   setting(
     "restic_backup",
-    ["platform", "nas"],
+    ["platform", "nas", "custom"],
     record({
       dir: text,
       repository: text,
@@ -119,6 +121,9 @@ export const settings: readonly Setting[] = [
     }),
     "The nightly restic backup: what, where to (SFTP), when, how long kept, the Postgres databases dumped first (each reached as host on network), and the monthly restore test.",
   ),
+
+  // custom
+  setting("kayra_dir", custom, text, "Where kayra keeps the one file it writes on the server itself, which kayra set it up (default /opt/kayra); for a machine whose /opt is not yours."),
 
   // edge
   setting(
@@ -145,7 +150,7 @@ export const settings: readonly Setting[] = [
   ),
   setting(
     "monitor",
-    ["platform", "edge"],
+    ["platform", "edge", "custom"],
     record({
       watch: texts,
       extra: z.array(record({ name: text, url: text, group: text.optional(), server: text.optional(), conditions: texts.optional() })).optional(),
@@ -154,7 +159,7 @@ export const settings: readonly Setting[] = [
   ),
   setting(
     "notifier",
-    ["platform", "edge"],
+    ["platform", "edge", "custom"],
     z.discriminatedUnion("kind", [z.strictObject({ kind: z.literal("ntfy"), url: text, topic: z.string().regex(/^[\w-]{1,64}$/) })]),
     "Where alerts go — the deployer's (a failed deploy of an app's ref, a failed job) and the backup check's: kind ntfy, a message to topic on the ntfy server at url when an alert opens and when it is resolved; the token in notifier_ntfy_token.",
   ),
@@ -169,7 +174,7 @@ export const settings: readonly Setting[] = [
   ),
 
   // Secrets
-  secret("notifier_ntfy_token", ["platform", "edge"], text, "With notifier kind ntfy: the access token alerts are published with."),
+  secret("notifier_ntfy_token", ["platform", "edge", "custom"], text, "With notifier kind ntfy: the access token alerts are published with."),
   secret("git_token", platform, text, "Token the builder clones app repos with and the deployer posts commit statuses with."),
   secret("health_token", platform, text, "Bearer token a monitor reads deploy.<domain>/health with: the platform's and every app's containers, the disk and memory. Unset, there is no such page."),
   secret("webhook_secret", platform, text, "HMAC secret the apps' push webhooks (deploy.<domain>/hook/<app>) are signed with."),
@@ -186,12 +191,12 @@ export const settings: readonly Setting[] = [
   secret("forgejo_push_mirror_credentials", platform, record({ username: text, password: text }), "The account push mirrors push with."),
   secret("compose_stack_secrets", ["platform", "nas"], z.record(z.string(), z.record(z.string(), z.unknown())), "Per stack: the variables of its .env."),
   secret("compose_registry_logins", ["platform", "nas"], z.array(record({ registry: text, username: text, password: text })), "Private registries the stacks pull from."),
-  secret("restic_backup_password", ["platform", "nas"], text, "The restic repository's password."),
-  secret("restic_backup_ssh_key", ["platform", "nas"], text, "The SSH key the backup reaches the Storage Box with."),
-  secret("restic_backup_postgres_passwords", ["platform", "nas"], z.record(z.string(), text), "Per database container: the password its dump connects with."),
+  secret("restic_backup_password", ["platform", "nas", "custom"], text, "The restic repository's password."),
+  secret("restic_backup_ssh_key", ["platform", "nas", "custom"], text, "The SSH key the backup reaches the Storage Box with."),
+  secret("restic_backup_postgres_passwords", ["platform", "nas", "custom"], z.record(z.string(), text), "Per database container: the password its dump connects with."),
   secret("ntfy_password_hashes", edge, z.record(z.string(), text), "Per ntfy user: the bcrypt hash of its password (ntfy user hash)."),
   secret("ntfy_tokens", edge, z.record(z.string(), text), "Per ntfy user: an access token (ntfy token generate), e.g. the one monitors publish with."),
-  secret("monitor_health_tokens", ["platform", "edge"], z.record(z.string(), text), "Per watched platform server: its health_token, which the monitor reads deploy.<domain>/health with."),
+  secret("monitor_health_tokens", ["platform", "edge", "custom"], z.record(z.string(), text), "Per watched platform server: its health_token, which the monitor reads deploy.<domain>/health with."),
   secret("wireguard_private_key", edge, text, "The edge's WireGuard private key."),
   secret("wireguard_peer_psk", edge, text, "The tunnel's preshared key."),
   secret("backup_check_passwords", edge, z.record(z.string(), text), "Per watched repository: its read-only password."),
@@ -209,6 +214,10 @@ const shape = (chosen: readonly Setting[]) => Object.fromEntries(chosen.map((eac
 /** vars.yml for a kind: its settings and nothing else (Ansible's own variables apart). */
 // eslint-disable-next-line functional/prefer-immutable-types -- a Zod schema: immutable once built, but a class the rule cannot see into
 export const varsSchema = (kind: ServerKind) => z.strictObject(shape(settingsFor(kind, false)));
+
+/** The same for a server with its own setup.yml, in an editor: it cannot see which other keys that playbook uses. */
+// eslint-disable-next-line functional/prefer-immutable-types -- a Zod schema: immutable once built, but a class the rule cannot see into
+export const openVarsSchema = (kind: ServerKind) => z.looseObject(shape(settingsFor(kind, false)));
 
 /** defaults.yml: settings shared by every server, so any kind's. */
 export const defaultsSchema = z.strictObject(shape(settings.filter((each) => !each.secret)));
@@ -240,7 +249,7 @@ export const serverSchema = z
     kind: z
       .enum(serverKinds, { error: (issue) => `kind must be ${serverKinds.join(", ")}, not '${String(issue.input)}'` })
       .default("platform")
-      .describe("Which playbook: platform (default; Traefik, Authelia, the deployer, apps), edge or nas."),
+      .describe("Which playbook: platform (default; Traefik, Authelia, the deployer, apps), edge, nas, or custom (the server's own setup.yml)."),
     target: z
       .enum(serverTargets, { error: (issue) => `target must be ${serverTargets.join(", ")}, not '${String(issue.input)}'` })
       .describe("Where it runs: hetzner, multipass (a local VM) or home (a machine nothing creates)."),

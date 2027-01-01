@@ -52,6 +52,7 @@ export const gather = (root: FleetRoot, server: Server) => {
     server,
     vars: server.vars,
     varsText: server.files.vars,
+    setupText: server.files.setup,
     secrets: secrets.kind === "readable" ? { kind: "readable", values: hostSecretsIn(all) } : secrets,
     recipients: recipientsOf(root, server, server.files.secrets),
     stackDirs: server.files.stacks,

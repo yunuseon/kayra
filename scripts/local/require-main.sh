@@ -40,3 +40,7 @@ done
 dirty="$(git status --porcelain --untracked-files=no -- . ${others[@]+"${others[@]}"})"
 [ -z "$dirty" ] || fail "Uncommitted changes would be deployed; commit them through a PR first:
 ${dirty}"
+# The playbooks and roles a setup runs are read from the folder, committed or not.
+untracked="$(git ls-files --others --exclude-standard -- roles "servers/${name}/setup.yml")"
+[ -z "$untracked" ] || fail "Files git does not know would be deployed; commit them through a PR first:
+${untracked}"

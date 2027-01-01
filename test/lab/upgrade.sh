@@ -21,6 +21,10 @@
 #      registry GC; kayra verify
 #   6  webhooks: false with a short deploy_poll: verify sees no /hook, and a
 #      push nobody announces deploys by the poll alone
+#   7  the server's own setup.yml, with a role, a setting and a secret of the
+#      fleet's: kayra plan shows it and changes nothing, kayra setup runs it
+#      beside the platform; then the same server as kind custom, without the
+#      platform's playbook, kayra's own file where kayra_dir says
 #
 # The fleet lives in a temp directory, never in a real one; the app's
 # repository is served to the VM over HTTP from this Mac. Runs on the
@@ -450,6 +454,60 @@ run="$(await_run "$before")"
 grep -q " poll " <<< "$run" || die "v4 deployed, but not by the poll: ${run}"
 expect_serves v4
 echo "✓ a push with no webhook deployed by deploy_poll"
+
+# ── 7: what the fleet sets up itself ────────────────────────────────────────
+step "7  the server's own setup.yml, beside the platform and then as kind custom"
+own="${fleet}/servers/${server}"
+mkdir -p "${fleet}/roles/greeter/tasks"
+cat > "${fleet}/roles/greeter/tasks/main.yml" <<'EOF'
+---
+- name: Write the greeting
+  ansible.builtin.copy:
+    content: "{{ greeter.text }} {{ greeter_secret }}\n"
+    dest: /opt/greeting
+    mode: "0600"
+  diff: false
+EOF
+cat > "${own}/setup.yml" <<'EOF'
+---
+- name: What this server runs besides the platform
+  hosts: servers
+  become: true
+  vars_files:
+    - "{{ server_dir }}/../defaults.yml"
+    - "{{ server_dir }}/vars.yml"
+    - "{{ lookup('ansible.builtin.env', 'KAYRA_SECRETS') }}"
+  roles: [greeter]
+EOF
+yq -i '.greeter.text = "hello"' "${own}/vars.yml"
+(cd "$fleet" && SOPS_AGE_KEY_FILE="${work}/age-key.txt" sops set "servers/${server}/secrets.yml" '["greeter_secret"]' '"from-the-fleet"')
+greeting() { multipass exec "$vm_name" -- sudo cat /opt/greeting 2>/dev/null; }
+kayra_cmd validate "$server" >> "$log" 2>&1 || die "kayra validate refuses what the server's own setup uses"
+yq '.greter = {}' "${own}/vars.yml" > "${work}/vars-typo.yml"
+cp "${own}/vars.yml" "${work}/vars.yml"
+cp "${work}/vars-typo.yml" "${own}/vars.yml"
+refused="$(kayra_cmd validate "$server" 2>&1)" && die "a setting nothing uses was accepted"
+grep -q "'greter' is not a setting, and neither setup.yml nor the fleet's roles use it" <<< "$refused" || die "unexpected refusal: ${refused}"
+cp "${work}/vars.yml" "${own}/vars.yml"
+echo "✓ validate takes what setup.yml uses, and refuses what nothing does"
+planned="$(kayra_cmd plan "$server" 2>&1)" || { printf '%s\n' "$planned" >> "$log"; die "kayra plan with a setup.yml"; }
+printf '%s\n' "$planned" >> "$log"
+grep -q "Write the greeting" <<< "$planned" || die "kayra plan does not show the fleet's own change"
+[ -z "$(greeting)" ] || die "kayra plan changed the server"
+echo "✓ kayra plan shows the fleet's own change and makes none"
+upgrade setup
+[ "$(greeting)" = "hello from-the-fleet" ] || die "the server's own setup.yml did not run: '$(greeting)'"
+expect_serves v4
+echo "✓ setup.yml ran beside the platform"
+sed 's/^kind: platform/kind: custom/' <<< "$(descriptor without-app)" > "${own}/server.yml"
+yq -i 'del(.authelia_policy, .webhooks, .deploy_poll) | .kayra_dir = "/opt/own/.kayra" | .greeter.text = "goodbye"' "${own}/vars.yml"
+customised="$(kayra_cmd setup "$server" 2>&1)" || { printf '%s\n' "$customised" >> "$log"; die "kayra setup of a custom server"; }
+printf '%s\n' "$customised" >> "$log"
+! grep -q "platform.yml" <<< "$customised" || die "a custom server ran the platform's playbook"
+[ "$(greeting)" = "goodbye from-the-fleet" ] || die "the custom server's setup.yml did not run: '$(greeting)'"
+running="$(kayra_cmd status --json | jq -r --arg name "$server" '.servers[] | select(.name == $name) | .kayra | select(.state == "recorded" and .version == .pin) | .version')"
+[ -n "$running" ] && multipass exec "$vm_name" -- sudo test -f /opt/own/.kayra/version || die "kayra status does not read a custom server's kayra_dir"
+echo "✓ kind custom: its own setup.yml alone, and kayra's file where kayra_dir says"
 
 passed=true
 step "the upgrade from ${from} holds"

@@ -73,6 +73,8 @@ grep -v '^#' "${here}/cases" | while IFS='|' read -r case stdin arguments; do
     export TRACE="${out}/${case}"
     : > "$TRACE"
     read -ra words <<< "$arguments"
+    # As kayra provision leaves them; status is asked before, for what it says of OpenTofu's state.
+    [ "${words[0]}" = status ] || for server in shop-test shop-prod gateway; do echo '[servers]' > "${fleet}/servers/${server}/inventory.ini"; done
     command=(node "${infrastructure}/cli/src/main.ts" "${words[@]}")
     status=0
     stdout="$(cd "$fleet" && echo "$stdin" | PATH="${tmp}/bin:${PATH}" "${command[@]}" 2>/dev/null)" || status=$?

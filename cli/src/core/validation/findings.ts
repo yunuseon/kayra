@@ -4,6 +4,7 @@ import { closest } from "../../lib/closest.ts";
 import { count } from "../text/plural.ts";
 import { mapping as fields } from "../../lib/yaml.ts";
 import { uses } from "../fleet/shape.ts";
+import { missingSecrets } from "../fleet/secrets.ts";
 import { typed } from "../../lib/typed.ts";
 
 /** A secrets file as validate could read it; a missing one holds no values. */
@@ -79,7 +80,9 @@ const secretsFindings = (facts: Facts) => {
         meant === undefined ? `remove it, or use it in ${facts.setupText === undefined ? "vars.yml" : "vars.yml or setup.yml"}` : `did you mean '${meant}'?`,
       );
     });
-  return holds([...typeProblems, ...unused], `secrets.yml: ${count(Object.keys(values).length, "secret")}, each a setting or used by ${facts.setupText === undefined ? "vars.yml" : "vars.yml or setup.yml"}`);
+  const missing = missingSecrets(facts.server.kind, values).map((key) =>
+    problem(`secrets.yml: no ${key}: the platform's login does not start without it`, settings.find((each) => each.name === key)?.description));
+  return holds([...typeProblems, ...missing, ...unused], `secrets.yml: ${count(Object.keys(values).length, "secret")}, each a setting or used by ${facts.setupText === undefined ? "vars.yml" : "vars.yml or setup.yml"}`);
 };
 
 /** secrets.yml is encrypted to exactly the age recipients .sops.yaml names for it. */

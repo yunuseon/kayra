@@ -16,12 +16,14 @@ const shop = server("shop", "target: multipass\ndomain: shop.test\napps: [{name:
 });
 const gateway = server("gateway", "kind: custom\ntarget: multipass\ndomain: a.test", { secrets: "x: y\n", setup: "" });
 
+const login = { authelia_session_secret: "s", authelia_storage_encryption_key: "k", authelia_users: { lab: { displayname: "Lab", email: "lab@x.test", password: "h", groups: ["admin"] } } } as const;
+
 const facts = (overrides: Partial<Facts>): Facts => ({
   server: shop,
   vars: {},
   varsText: "",
   setupText: undefined,
-  secrets: { kind: "readable", values: {} },
+  secrets: { kind: "readable", values: login },
   recipients: undefined,
   appConfig: { shop: { FLAG: "on" } },
   appSecrets: { shop: { kind: "readable", values: { PASSWORD: "x" } } },
@@ -37,18 +39,18 @@ const problems = (overrides: Partial<Facts>): readonly string[] => said(override
 
 test("a fleet that holds together says what it checked", () => {
   deepStrictEqual(said({}), [
-    "✓ secrets.yml: 0 secrets, each a setting or used by vars.yml",
+    "✓ secrets.yml: 3 secrets, each a setting or used by vars.yml",
     "✓ app shop: 1 config value and 1 secret, as its app.yml asks",
   ]);
 });
 
 test("a secret is a known one, or a helper vars.yml uses", () => {
-  deepStrictEqual(problems({ secrets: { kind: "readable", values: { git_token: "t", registry_read: "r" } }, varsText: "x: '{{ registry_read }}'\n" }), []);
-  deepStrictEqual(problems({ secrets: { kind: "readable", values: { gti_token: "t", stray: "s" } } }), [
+  deepStrictEqual(problems({ secrets: { kind: "readable", values: { ...login, git_token: "t", registry_read: "r" } }, varsText: "x: '{{ registry_read }}'\n" }), []);
+  deepStrictEqual(problems({ secrets: { kind: "readable", values: { ...login, gti_token: "t", stray: "s" } } }), [
     "✗ secrets.yml: 'gti_token' is no secret of a platform server, and vars.yml does not use it → did you mean 'git_token'?",
     "✗ secrets.yml: 'stray' is no secret of a platform server, and vars.yml does not use it → remove it, or use it in vars.yml",
   ]);
-  const own = { secrets: { kind: "readable", values: { tunnel_key: "k", tunel_psk: "p" } }, setupText: "key: '{{ tunnel_key }}' psk: '{{ tunnel_psk }}'" } as const;
+  const own = { secrets: { kind: "readable", values: { ...login, tunnel_key: "k", tunel_psk: "p" } }, setupText: "key: '{{ tunnel_key }}' psk: '{{ tunnel_psk }}'" } as const;
   deepStrictEqual(problems(own), [
     "✗ secrets.yml: 'tunel_psk' is no secret of a platform server, and neither vars.yml nor its setup uses it → remove it, or use it in vars.yml or setup.yml",
   ]);
@@ -88,12 +90,24 @@ test("an app's values match what its app.yml asks for; an app without app_secret
   deepStrictEqual(said({ appConfig: { shop: {} }, appSecrets: {} }), [
     "✗ apps/shop.yml: no value for FLAG, which app.yml asks for → add FLAG: … to servers/shop/apps/shop.yml",
     "✗ secrets.yml: no app_secrets.shop.PASSWORD, which app.yml asks for → kayra app secret generate shop shop PASSWORD (or app secret import)",
-    "✓ secrets.yml: 0 secrets, each a setting or used by vars.yml",
+    "✓ secrets.yml: 3 secrets, each a setting or used by vars.yml",
   ]);
   deepStrictEqual(problems({ manifests: {} }), ["· app shop not checked: not cloned yet → kayra apps shop clones it"]);
   deepStrictEqual(problems({ manifests: { shop: { name: "other", compose: [] } } }), [
     "✗ app shop: its app.yml says name other → server.yml and app.yml must name it alike",
   ]);
+});
+
+test("a platform server needs what its login does not start without, and whole staff accounts; a custom one neither", () => {
+  const without = problems({ secrets: { kind: "readable", values: { authelia_session_secret: "", authelia_users: {} } } });
+  deepStrictEqual(without.map((each) => each.split(" → ")[0]), [
+    "✗ secrets.yml: no authelia_session_secret: the platform's login does not start without it",
+    "✗ secrets.yml: no authelia_storage_encryption_key: the platform's login does not start without it",
+    "✗ secrets.yml: no authelia_users: the platform's login does not start without it",
+  ]);
+  strictEqual(without.every((each) => each.includes(" → Required")), true);
+  strictEqual(problems({ secrets: { kind: "readable", values: { ...login, authelia_users: { sam: { name: "Sam", email: "s@x.test", password: "h", groups: ["admin"] } } } } })[0]?.startsWith("✗ secrets.yml: authelia_users.sam.displayname: "), true);
+  deepStrictEqual(problems({ server: gateway, appConfig: {}, appSecrets: {}, manifests: {}, secrets: { kind: "readable", values: {} } }), []);
 });
 
 const reports = [
@@ -109,7 +123,7 @@ test("validate: each server with its findings and what to do about them, then th
     "✗ shop     platform on multipass",
     "    ✗ apps/shop.yml: no value for FLAG, which app.yml asks for",
     "      → add FLAG: … to servers/shop/apps/shop.yml",
-    "    ✓ secrets.yml: 0 secrets, each a setting or used by vars.yml",
+    "    ✓ secrets.yml: 3 secrets, each a setting or used by vars.yml",
     "",
     "· gateway  custom on multipass",
     "    · secrets.yml not checked: locked",
@@ -133,7 +147,7 @@ test("validate --json: the documented shape", () => {
         result: "problem",
         findings: [
           { result: "problem", text: "apps/shop.yml: no value for FLAG, which app.yml asks for", hint: "add FLAG: … to servers/shop/apps/shop.yml" },
-          { result: "passed", text: "secrets.yml: 0 secrets, each a setting or used by vars.yml", hint: null },
+          { result: "passed", text: "secrets.yml: 3 secrets, each a setting or used by vars.yml", hint: null },
         ],
       },
       {

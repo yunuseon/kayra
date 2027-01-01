@@ -13,7 +13,7 @@ import { mcpServer, type Busy } from "../src/clients/mcp/server.ts";
 import { serveStdio } from "@modelcontextprotocol/server/stdio";
 import { schemas } from "../src/clients/wire/schemas.ts";
 import { ok } from "../src/lib/result.ts";
-import { must, server } from "./support.ts";
+import { loginSecrets, must, server } from "./support.ts";
 
 type Elicited = { readonly message: string; readonly answer: "accept" | "decline"; readonly typed?: string };
 
@@ -28,6 +28,8 @@ const fixture = async (elicit: (message: string) => Elicited = (message) => ({ m
   ["require-main.sh", "require-latest-state.sh", "home-reach.sh", "certs.sh", "app-check.sh", "verify.sh", "app-manifests.sh"].forEach((name) => { writeFileSync(join(engine, "scripts/local", name), "exit 0\n"); });
   const program = (name: string, text: string): void => { writeFileSync(join(bin, name), `#!/bin/sh\n${text}\n`, { mode: 0o700 }); };
   program("ansible-galaxy", "exit 0");
+  // The fixture servers' files are in no directory: every one is in its inventory.
+  program("grep", "exit 0");
   program("sops", "echo 'terraform: {}'");
   program("sudo", "exit 1");
   writeFileSync(join(engine, "scripts/local/setup-hosts.sh"), "exit 0\n");
@@ -38,7 +40,7 @@ const fixture = async (elicit: (message: string) => Elicited = (message) => ({ m
     *wait*) exec sleep 30 ;;
     *) echo "ran: $*" ;;
   esac`);
-  const lab = server("lab", "target: multipass\ndomain: lab.test\napps: [{name: shop, repo: https://git.example/shop.git}]", { secrets: "a: b\n" });
+  const lab = server("lab", "target: multipass\ndomain: lab.test\napps: [{name: shop, repo: https://git.example/shop.git}]", { secrets: loginSecrets });
   const prod = server("prod", "kind: custom\ntarget: hetzner\ndomain: prod.example", { setup: "" });
   const fleet = { root: fleetRoot(must(absolutePath(dir))), servers: [lab, prod] };
   const context = contextFor({

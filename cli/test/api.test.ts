@@ -16,7 +16,7 @@ import { serve, type Clients } from "../src/serve.ts";
 import { schemas } from "../src/clients/wire/schemas.ts";
 import { apiReference } from "../scripts/api-reference.ts";
 import type { RunEvent } from "../src/clients/wire/contract.gen.ts";
-import { must, server } from "./support.ts";
+import { loginSecrets, must, server } from "./support.ts";
 
 type Answer = { readonly status: number; readonly headers: Readonly<Record<string, string | readonly string[] | undefined>>; readonly body: string };
 type Sent = { readonly method?: string; readonly cookie?: string; readonly token?: string; readonly host?: string; readonly origin?: string; readonly body?: unknown; readonly accept?: string };
@@ -56,6 +56,8 @@ const fixture = async (clients: Clients = { ui: true, api: true }) => {
   writeFileSync(join(dir, "lab-secrets.yml"), "a: b\n");
   const program = (name: string, text: string): void => { writeFileSync(join(bin, name), `#!/bin/sh\n${text}\n`, { mode: 0o700 }); };
   program("ansible-galaxy", "exit 0");
+  // The fixture servers' files are in no directory: every one is in its inventory.
+  program("grep", "exit 0");
   program("ansible-playbook", '[ -f "$KAYRA_SECRETS" ] || exit 7\necho "playbook finished"');
   program("sops", "echo 'a: b'");
   program("sudo", "exit 1");
@@ -67,7 +69,7 @@ const fixture = async (clients: Clients = { ui: true, api: true }) => {
     *wait*) exec sleep 30 ;;
     *) echo READY; read -r line; printf 'answer:%s\\n' "$line" ;;
   esac`);
-  const labServer = server("lab", "target: multipass\ndomain: lab.test\napps: [{name: shop, repo: https://git.example/shop.git}]", { secrets: "a: b\n" });
+  const labServer = server("lab", "target: multipass\ndomain: lab.test\napps: [{name: shop, repo: https://git.example/shop.git}]", { secrets: loginSecrets });
   const lab = { ...labServer, secrets: { ...labServer.secrets, file: must(absolutePath(join(dir, "lab-secrets.yml"))) }, backupDir: must(remotePath("/backup")) };
   const prod = server("prod", "kind: custom\ntarget: hetzner\ndomain: prod.example", { setup: "" });
   const store = server("store", "target: hetzner\ndomain: store.example\napps: [{name: shop, repo: https://git.example/shop.git}]");

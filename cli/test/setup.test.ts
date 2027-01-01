@@ -4,7 +4,7 @@ import { absolutePath, kayraRoot, kayraVersion } from "../src/core/fleet/brand.t
 import { deploy, preview, setup } from "../src/core/recipes/host.ts";
 import { verbose } from "../src/core/recipes/steps.ts";
 import { render } from "../src/core/plan/describe.ts";
-import { must, root, server } from "./support.ts";
+import { loginSecrets, must, root, server } from "./support.ts";
 
 const engine = { kayra: kayraRoot(must(absolutePath("/kayra"))), fleet: root, version: must(kayraVersion("0.19.0")) };
 const home = "target: home\ndomain: forge.test";
@@ -44,4 +44,19 @@ test("the last host playbook records the kayra that runs it, and verify knows wh
   deepStrictEqual(playbooks, [[false, true], [false, true]]);
   const verify = must(deploy(engine, forge)).at(-1);
   deepStrictEqual(verify?.kind === "run" ? verify.env["KAYRA_VERSION"] : undefined, "0.19.0");
+});
+
+test("a server without its login's secrets is not set up, nor previewed: the secrets are named", () => {
+  const bare = server("shop", "target: multipass\ndomain: shop.test", { secrets: "authelia_session_secret: s\n" });
+  const refused = "servers/shop/secrets.yml: no authelia_storage_encryption_key, authelia_users: the platform's login does not start without them (kayra validate shop says what each is)";
+  deepStrictEqual([setup(engine, bare), preview(engine, bare)], [{ ok: false, error: refused }, { ok: false, error: refused }]);
+});
+
+test("no playbook runs for a server its inventory.ini does not name; a preview of one not provisioned says so", () => {
+  const plan = must(setup(engine, server("forge", home)));
+  const guard = plan.findIndex((step) => step.kind === "check" && step.label === "forge is in its inventory.ini");
+  strictEqual(guard >= 0 && guard < plan.findIndex((step) => step.kind === "run" && step.argv[0] === "ansible-playbook"), true);
+  const fresh = must(preview(engine, server("shop", "target: multipass\ndomain: shop.test", { secrets: loginSecrets, inventory: undefined })));
+  strictEqual(fresh.some((step) => step.kind === "run" && step.argv[0] === "ansible-playbook"), false);
+  deepStrictEqual(fresh.at(-1), { kind: "note", text: "shop is not provisioned yet (no inventory.ini): there is no host to preview kayra setup on." });
 });

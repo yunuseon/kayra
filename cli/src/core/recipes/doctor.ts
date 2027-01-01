@@ -37,7 +37,7 @@ const tools: readonly Tool[] = [
 const toolChecks = (fleet: Fleet) =>
   Object.freeze(tools.flatMap((tool) => {
     const users = fleet.servers.filter(tool.neededBy).map((server) => server.name);
-    return users.length === 0
+    return users.length === 0 && !(fleet.servers.length === 0 && tool.neededBy === everyServer)
       ? Object.freeze([])
       : Object.freeze([
           onPath(`${tool.program} (${users.length === fleet.servers.length ? "every server" : users.join(", ")})`, tool.program, tool.install, "continue"),
@@ -79,6 +79,7 @@ const reachChecks = (fleet: Fleet, engine: Engine) =>
 /** Is this Mac ready to run every command on every server? Each check reports; none stops the others. */
 export const doctor = (fleet: Fleet, engine: Engine) => typed<Plan>([
   ...toolChecks(fleet),
+  ...(fleet.servers.length === 0 ? [typed<Step>({ kind: "note", text: "no servers yet: servers/ holds no folder with a server.yml, so only what every server needs was checked." })] : []),
   ...keyChecks(fleet),
   ...repoChecks(fleet),
   ...reachChecks(fleet, engine),

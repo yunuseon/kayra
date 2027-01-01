@@ -7,3 +7,5 @@ apps_dir: /opt/apps
 # roots, so the engine can live apart from the fleet it serves.
 fleet_root: "{{ server_dir }}/../.."
 kayra_root: "{{ playbook_dir }}/../.."
+# The token the builder clones with; none is needed for a public repository.
+git_token: ""

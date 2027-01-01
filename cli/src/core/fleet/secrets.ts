@@ -1,6 +1,7 @@
 import { err, ok } from "../../lib/result.ts";
 import { typed } from "../../lib/typed.ts";
 import { fields, mapping, type Fields } from "../../lib/yaml.ts";
+import type { ServerKind } from "./settings.ts";
 
 /**
  * A server's secrets.yml: SOPS encrypts each value and leaves the keys, so
@@ -54,6 +55,15 @@ export const appSecretsIn = (secrets: Fields, app: string) => mapping(mapping(se
 
 /** The host's own secrets: what is neither an app's nor OpenTofu's. */
 export const hostSecretsIn = (secrets: Fields) => without(secrets, ["app_secrets", "terraform"]);
+
+/** What a platform server's login does not start without: Authelia stops at a missing key, and at no users. */
+const loginSecrets = ["authelia_session_secret", "authelia_storage_encryption_key", "authelia_users"];
+
+const empty = (value: unknown) => value === undefined || value === null || value === "" || Object.keys(mapping(value) ?? { given: value }).length === 0;
+
+/** The secrets a server cannot be set up without and does not have. */
+export const missingSecrets = (kind: ServerKind, secrets: Fields) =>
+  Object.freeze(kind === "platform" ? loginSecrets.filter((key) => empty(secrets[key])) : []);
 
 /** OpenTofu's variables from secrets.yml's terraform mapping, as its environment takes them. */
 export const terraformVariables = (secrets: Fields) => {

@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { releasesAnswer, runAnswer, runsAnswer } from "./answers.ts";
 import { field } from "../app.ts";
 import { appOwner, appName, owner as mintOwner, runId, type Owner, type RunId } from "../brand.ts";
-import { ended, releases, type RunMeta } from "../runs/records.ts";
+import { ended, liveRelease, releases, type RunMeta } from "../runs/records.ts";
 import { log, meta, runsOf } from "../runs/store.ts";
 import { typed } from "../../lib/typed.ts";
 
@@ -89,9 +89,11 @@ const commands: Readonly<Record<string, (args: readonly string[], json: boolean)
   runs: ([app], json) => {
     const name = appName(app ?? "");
     if (!name.ok) return fail(name.error);
-    const latest = runsOf(runs, appOwner(name.value)).slice(0, 20);
+    const all = runsOf(runs, appOwner(name.value));
+    const latest = all.slice(0, 20);
     if (json) {
-      console.log(JSON.stringify(runsAnswer(name.value, latest, releasesOf(name.value)[0])));
+      const recorded = releasesOf(name.value);
+      console.log(JSON.stringify(runsAnswer(name.value, latest, recorded[0], liveRelease(recorded, all))));
       return 0;
     }
     latest.forEach((run) => {
@@ -114,21 +116,21 @@ const commands: Readonly<Record<string, (args: readonly string[], json: boolean)
     const name = appName(app ?? "");
     if (!name.ok) return fail(name.error);
     const all = releasesOf(name.value);
-    const [live, ...earlier] = all;
-    if (live === undefined) return fail(`${name.value} has not been deployed yet`);
-    if (commit === undefined && json) {
-      console.log(JSON.stringify(releasesAnswer(name.value, all)));
-      return earlier.length === 0 ? 1 : 0;
-    }
+    if (all.length === 0) return fail(`${name.value} has not been deployed yet`);
     if (commit === undefined) {
-      console.log(`${name.value} runs ${live.sha} (since ${live.time}). Earlier releases:`);
-      earlier.forEach((release) => {
-        console.log(`  ${release.sha}  ${release.time}`);
-      });
-      return earlier.length === 0 ? fail("nothing to roll back to") : 0;
+      const live = liveRelease(all, runsOf(runs, appOwner(name.value)));
+      const others = all.filter((release) => release !== live);
+      if (json) console.log(JSON.stringify(releasesAnswer(name.value, all, live)));
+      else {
+        console.log(live === undefined ? `${name.value}'s last deploy failed while replacing what ran. Releases:` : `${name.value} runs ${live.sha} (since ${live.time}). Earlier releases:`);
+        others.forEach((release) => {
+          console.log(`  ${release.sha}  ${release.time}`);
+        });
+      }
+      return others.length > 0 ? 0 : json ? 1 : fail("nothing to roll back to");
     }
-    const target = earlier.find((release) => release.sha.startsWith(commit));
-    if (target === undefined || commit.length < 7) return fail(`${commit} is not an earlier release of ${name.value}`);
+    const target = all.find((release) => release.sha.startsWith(commit));
+    if (target === undefined || commit.length < 7) return fail(`${commit} is not a release of ${name.value}`);
     return start({ app: name.value, ref: target.sha, why: "rollback" }, json);
   },
   job: async ([job, flag]) => {

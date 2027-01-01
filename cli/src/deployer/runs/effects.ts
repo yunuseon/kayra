@@ -10,8 +10,9 @@ import { candidateHeader, containerFormat, copyHeader, liveCopy, parseAppContain
 import { forge } from "../forges/forge.ts";
 import { forgeRepo } from "../../lib/forge-repo.ts";
 import { spawnLines } from "../process.ts";
-import { copyRoutesPath, mounts, token, type Settings } from "../settings.ts";
+import { copyRoutesPath, mounts, runsDir, token, type Settings } from "../settings.ts";
 import { releaseName } from "./records.ts";
+import { meta, writeMeta } from "./store.ts";
 import type { Answer, CopyEffects, Observed } from "./blue-green.ts";
 import type { Effects, Env } from "./run.ts";
 import { typed } from "../../lib/typed.ts";
@@ -123,6 +124,11 @@ export const effects = (s: Settings, who: Owner, id: RunId, scratch: string, log
     const dir = join(s.platformDir, "releases", app.name);
     mkdirSync(dir, { recursive: true });
     writeFileSync(join(dir, releaseName(new Date(), commit)), images);
+    return Promise.resolve();
+  },
+  replacing: () => {
+    const run = meta(runsDir(s), who, id);
+    if (run !== undefined) writeMeta(runsDir(s), who, { ...run, replaced: true });
     return Promise.resolve();
   },
   status: async (app, commit, context, state, description) => {

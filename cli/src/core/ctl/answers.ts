@@ -21,6 +21,7 @@ export const runSchema = z.object({
 export const runsSchema = z.object({
   app: z.string(),
   live: deployed.exactOptional(),
+  lastGood: deployed.exactOptional(),
   runs: z.array(runSchema),
 }) satisfies z.ZodType<RunsAnswer>;
 

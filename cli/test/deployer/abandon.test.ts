@@ -12,7 +12,7 @@ test("startup abandons unfinished runs while preserving terminal and malformed r
   const runs = mkdtempSync(join(tmpdir(), "kayra-abandon-"));
   const owner = appOwner(name("shop"));
   const queued: RunMeta = { id: must(runId("20261018T095848Z-0f9e8d")), owner, what: "deploy main", why: "push", state: "queued", started: "2026-10-18T09:58:48.000Z" };
-  const running: RunMeta = { ...queued, id: must(runId("20261018T105848Z-0f9e8d")), state: "running", sha: commit("a") };
+  const running: RunMeta = { ...queued, id: must(runId("20261018T105848Z-0f9e8d")), state: "running", sha: commit("a"), replaced: true };
   const done: RunMeta = { ...queued, id: must(runId("20261018T115848Z-0f9e8d")), state: "success", finished: "original" };
   const malformed = join(runs, owner, "20261018T125848Z-0f9e8d", "meta.json");
   const now = mock.fn(() => "2026-10-18T13:00:00.000Z");

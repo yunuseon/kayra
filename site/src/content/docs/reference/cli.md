@@ -144,7 +144,7 @@ shop on shop-prod · 2 releases
 | `kayra app runs <server> <app>` | What runs now, and the latest runs: state, commit, why, when, how long, run id |
 | `kayra app logs <server> <app> [run]` | A run's log, the newest unless named (`gc` or `renovate` for the jobs' runs); errors and warnings marked on a terminal |
 | `kayra app deploy <server> <app> [ref]` | Build and deploy a branch, tag or commit; the app's ref by default. Follows the run to its end: see below |
-| `kayra app rollback <server> <app> [sha]` | Without a commit: every release, the live one marked, each with its age. With one (the 7 characters the list shows are enough): deploy it again, followed like a deploy |
+| `kayra app rollback <server> <app> [sha]` | Without a commit: every release, the live one marked, each with its age. After a deploy that failed partway none is live, and the newest is the last good one. With one (the 7 characters the list shows are enough): deploy it again, followed like a deploy |
 | `kayra job <server> gc` | The registry GC now (nightly at 03:00 otherwise) |
 | `kayra job <server> renovate [--no-prs]` | Renovate now; `--no-prs` logs what would change |
 

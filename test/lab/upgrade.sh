@@ -17,6 +17,8 @@
 #      does when kayra's contract changes), then a new commit by webhook;
 #      deploying it again builds nothing (CACHED)
 #   4  a commit the compose policy refuses: the run fails, the old one serves
+#      then one the policy admits that never gets healthy: the release before
+#      it is gone, nothing is called live, and kayra app rollback brings it back
 #   5  kayra app rollback to the first release after the upgrade; the
 #      registry GC; kayra verify
 #   6  webhooks: false with a short deploy_poll: verify sees no /hook, and a
@@ -418,6 +420,28 @@ run="$(await_run "$before")"
 kayra_cmd app logs "$server" sample | grep -q "bind mount /etc -> /host-etc" || die "the refusal does not name the bind mount"
 echo "✓ refused: bind mount /etc -> /host-etc"
 expect_serves v3
+kayra_cmd app rollback "$server" sample | grep -q " live$" || die "a refused commit replaced nothing, yet no release is called live"
+
+step "4a  a release that fails once it has replaced the one before, and the way back"
+v3="$(git -C "$repo" rev-parse HEAD~1)"
+yq -i 'del(.services.web.volumes) | .services.web.healthcheck = {"test": ["CMD", "false"], "interval": "1s", "retries": 2}' "${repo}/deploy/compose.yml"
+echo broken > "${repo}/web/index.html"
+commit "never healthy"
+before="$run"
+push_hook
+run="$(await_run "$before")"
+[ "$(state_of "$run")" = failure ] || die "a release that is never healthy deployed: ${run}"
+listed="$(kayra_cmd app rollback "$server" sample)" || die "kayra app rollback lists nothing after a failed release"
+grep -q "none is live" <<< "$listed" || die "a replaced release is still called live: ${listed}"
+grep -q "kayra app rollback ${server} sample ${v3:0:7} " <<< "$listed" || die "the list does not point to the last good release: ${listed}"
+echo "✓ nothing is called live, and the list points to the last good release"
+before="$run"
+kayra_cmd app rollback "$server" sample "${v3:0:7}" >> "$log" 2>&1 || die "kayra app rollback to the last good release"
+run="$(await_run "$before")"
+[ "$(state_of "$run")" = success ] || die "the rollback to the last good release: ${run}"
+expect_serves v3
+kayra_cmd app rollback "$server" sample | grep -q "${v3:0:7} .* live$" || die "the release rolled back to is not called live"
+echo "✓ kayra app rollback brought the last good release back"
 
 # ── 5: rollback, GC, verify ─────────────────────────────────────────────────
 step "5  rollback to v2, the registry GC, kayra verify"
@@ -445,7 +469,7 @@ verified="$(kayra_cmd deploy "$server" 2>&1)" || { printf '%s\n' "$verified" >> 
 printf '%s\n' "$verified" >> "$log"
 grep -q "webhooks are off: /hook is not served" <<< "$verified" || die "verify does not see /hook gone"
 echo "✓ webhooks: false serves no /hook, and verify knows it"
-yq -i 'del(.services.web.volumes)' "${repo}/deploy/compose.yml"
+yq -i 'del(.services.web.healthcheck)' "${repo}/deploy/compose.yml"
 echo v4 > "${repo}/web/index.html"
 commit v4
 before="$run"

@@ -282,6 +282,7 @@ deploys orders
 expect orders v6
 release orders crash
 refused orders "the app is down"
+kayra_cmd app rollback "$server" orders | grep -q "none is live" && pass "no release is called live" || die "a stopped release is still called live"
 [ "$(containers orders | grep -c running)" = 1 ] && pass "only the database runs" || die "orders still runs: $(containers orders)"
 on_vm docker restart platform-deployer-1 >> "$log"
 sleep 45

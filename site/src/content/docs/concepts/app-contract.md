@@ -90,6 +90,11 @@ GitHub, GitLab, Forgejo or Gitea (`kayra app launch` runs it too). A server
 may take no webhooks at all (`webhooks: false`); pushes then deploy when its
 `deploy_poll` finds them.
 
+A release replaces the one before it in place, so one that never gets healthy
+leaves the app broken until `kayra app rollback <server> <app>` shows the last
+good release and puts it back. With [blue/green](../blue-green/) the old one
+keeps answering instead.
+
 Rollback only reaches releases built from the repository the app is in now: a
 release from before a move to another repository cannot be restored.
 

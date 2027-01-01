@@ -162,6 +162,8 @@ test("input is checked by the core; queries and status answer in the wire's shap
   strictEqual((await mcp.client.callTool({ name: "ssh", arguments: { server: "lab" } })).isError, true);
   const status = await mcp.client.callTool({ name: "status", arguments: { offline: true } });
   strictEqual(schemas.Status.safeParse(status.structuredContent).success, true);
+  const validated = await mcp.client.callTool({ name: "validate", arguments: {} });
+  strictEqual(schemas.Validation.strict().safeParse(validated.structuredContent).success, true, mcp.text(validated));
   const runs = await mcp.client.callTool({ name: "app_runs", arguments: { server: "lab", app: "shop" } });
   strictEqual(schemas.AppRuns.safeParse(runs.structuredContent).success, true, mcp.text(runs));
   strictEqual(mcp.text(await mcp.client.callTool({ name: "version", arguments: {} })), "0.0.0-test");

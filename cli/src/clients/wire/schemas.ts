@@ -68,7 +68,7 @@ export const schemas = {
     https: z.object({ url: z.string(), state: reach, status: z.number().nullable(), ms: z.number().nullable(), error: z.string().nullable() }).nullable(),
     kayra: z.object({ pin: z.string(), state: z.enum(runningStates), version: z.string().nullable(), error: z.string().nullable() }),
   })) }),
-  Validation: z.object({ result: verdict, servers: z.array(z.object({ name: z.string(), kind: z.string(), target: z.string(), result: verdict, findings: z.array(z.object({ result: verdict, text: z.string(), hint: z.string().nullable() })) })) }),
+  Validation: z.object({ result: verdict, problems: z.number().int(), unchecked: z.number().int(), servers: z.array(z.object({ name: z.string(), kind: z.string(), target: z.string(), result: verdict, findings: z.array(z.object({ result: verdict, text: z.string(), hint: z.string().nullable() })) })) }),
   AppValues: valuesReportSchema,
   DeploymentStatus: z.union([deploymentStatusSchema, managedDeploymentStatusSchema]).nullable(), DeploymentHealth: deploymentHealthSchema.nullable(), DeploymentImagePins: z.union([deploymentImagePinsSchema, managedImagePinsSchema]).nullable(),
   AppRuns: runsSchema, AppReleases: releasesSchema,

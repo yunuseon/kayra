@@ -30,4 +30,5 @@ endpoints:
     conditions: {{ endpoint.conditions | to_json }}
     alerts:
       - type: ntfy
+        minimum-reminder-interval: 24h
 {% endfor %}

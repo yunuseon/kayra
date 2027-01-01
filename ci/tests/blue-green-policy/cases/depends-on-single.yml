@@ -1,0 +1,6 @@
+# expect: service web: depends on worker, which is single
+# blue_green: {"services":{"worker":"single"}}
+# routes: [{"host":"www","service":"web","port":3000}]
+services:
+  web: {image: web, mem_limit: 64m, healthcheck: {test: [CMD, "true"]}, depends_on: [worker]}
+  worker: {image: web, mem_limit: 64m}

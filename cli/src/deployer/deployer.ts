@@ -16,7 +16,8 @@ import { legacyReleases } from "./runs/release-read.ts";
 import { deliver } from "../server/platform/notify.ts";
 import { schedule } from "../server/platform/schedule.ts";
 import { runMaintenance, type MaintenanceEffects } from "../server/platform/maintenance.ts";
-import { commandExecution, effects, runPage } from "./runs/effects.ts";
+import { tidy } from "./runs/blue-green.ts";
+import { commandExecution, copyEffects, effects, runPage } from "./runs/effects.ts";
 import { deploy, type Effects, type Outcome } from "./runs/run.ts";
 import { toRestore, type Deployed } from "../server/deployment/legacy-restore.ts";
 import { spawnLines } from "./process.ts";
@@ -50,7 +51,7 @@ const work = async (s: Settings, request: Request, fx: Effects, exec: Maintenanc
       fx.log(app.error);
       return typed<Outcome>({ ok: false });
     }
-    return deploy(app.value, request.work.ref, { appsDir: s.appsDir, policyScript: s.policyScript, domain: s.domain }, fx);
+    return deploy(app.value, request.work.ref, { appsDir: s.appsDir, policyScript: s.policyScript, blueGreenPolicyScript: s.blueGreenPolicyScript, domain: s.domain }, fx);
   }
   return typed<Outcome>(await runMaintenance(request.work, s, { token, exec }));
 };
@@ -192,6 +193,28 @@ const restore = async (s: Settings) => {
   });
 };
 
+/**
+ * What an interrupted blue/green run left, removed before any run starts: the
+ * file Traefik reads says which copy is live, so a candidate that had not
+ * taken over goes, and so does a copy whose successor had. An app somebody is
+ * removing right now is left to them.
+ */
+const clearCopies = async (s: Settings) => {
+  await Promise.all(registeredApps(s).map(async (app) => {
+    const lease = acquireComposeAppLease(join(s.platformDir, "removal-locks"), app.name);
+    if (lease === undefined) return;
+    try {
+      const log = (line: string) => { console.log(`${app.name}: ${line}`); };
+      const copies = copyEffects(s, log, lease.fd);
+      const observed = await copies.observe(app);
+      const cleared = observed.ok ? await tidy(app, observed.value, { log, copies }) : observed;
+      if (!cleared.ok) log(cleared.error);
+    } finally {
+      lease.close();
+    }
+  }));
+};
+
 /** Long enough for Docker to have started the containers with a restart policy itself. */
 const restoreAfter = 30_000;
 
@@ -310,6 +333,7 @@ export const serveDeployer = async (env: NodeJS.ProcessEnv) => {
       });
     if (registration !== undefined) process.once("exit", () => { void registration.close(); });
     abandonInterruptedRuns(runsDir(s), () => new Date().toISOString());
+    await clearCopies(s);
     createServer(pushHandler(s, gather, registration === undefined ? undefined : { snapshot: registration.health })).listen(8090);
     createServer(deployerControlHandler(env, registration?.handle)).listen(8091, "127.0.0.1");
     schedule(s, {

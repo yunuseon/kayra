@@ -111,6 +111,8 @@ routes:                        # how the app is reached; see Routes
   - {host: api, service: api, port: 3000}
 secrets: [DATABASE_PASSWORD]   # values provided by the operator per environment
 config: [FEATURE_FLAGS]        # same, but not secret
+blue_green:                    # optional: deploys without a gap
+  services: {db: stable}
 ```
 
 - Every name in `secrets` and `config` needs a value from the operator for each
@@ -119,6 +121,9 @@ config: [FEATURE_FLAGS]        # same, but not secret
   files, code and the rest of `routes` do not. `kayra app values` lists what
   is still missing; `app config set`, `app secret import` and
   `app secret generate` fill it in ([CLI](../../reference/cli/#an-apps-values)).
+- `blue_green` starts the next release beside the live one instead of replacing
+  it; what your app must be able to do for that is in
+  [deploying without a gap](../blue-green/).
 - `secrets` reach the deploy as environment variables of the same name —
   reference them in compose as `${DATABASE_PASSWORD:?}`. `config` values and
   `DOMAIN` are available the same way.

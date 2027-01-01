@@ -2,6 +2,7 @@
 # platform and other apps, and what keeps prod changed from main only. A
 # change here is reviewed by the maintainer, whoever (or whatever) wrote it.
 /scripts/platform/compose-policy.sh   @yunuseon
+/scripts/platform/blue-green-policy.sh @yunuseon
 /scripts/platform/resolve-images.sh   @yunuseon
 /cli/src/deployer/build/builder.ts    @yunuseon
 /cli/src/deployer/build/bundle.ts     @yunuseon

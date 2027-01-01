@@ -1,0 +1,7 @@
+# expect: service worker: volume spool: two copies would write to it
+# blue_green: {"services":{"worker":"single"}}
+# routes: [{"host":"www","service":"web","port":3000}]
+services:
+  web: {image: web, mem_limit: 64m, healthcheck: {test: [CMD, "true"]}}
+  worker: {image: web, mem_limit: 64m, volumes: [spool:/spool]}
+volumes: {spool: }

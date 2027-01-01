@@ -1,0 +1,9 @@
+services:
+  web:
+    image: ${WEB_IMAGE:?}
+    healthcheck: {test: [CMD, wget, -qO-, "http://127.0.0.1:8080/"], interval: 2s, start_period: 60s, start_interval: 500ms}
+    mem_limit: 128m
+  worker:
+    image: ${WEB_IMAGE:?}
+    command: [node, worker.mjs]
+    mem_limit: 128m

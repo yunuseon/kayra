@@ -187,6 +187,9 @@ const prepareBundle = async (app: App, commit: Sha, s: Settings, line: Line, reg
   const routes = await run(["yq", "-o=json", ".routes // []", join(root, "app.yml")], { capture: true }, line);
   if (!routes.ok) return routes;
   const routed: unknown = JSON.parse(routes.value);
+  const copies = await run(["yq", "-o=json", ".blue_green", join(root, "app.yml")], { capture: true }, line);
+  if (!copies.ok) return copies;
+  const blueGreen: unknown = JSON.parse(copies.value);
   return ok<unknown>({
     sha: commit,
     ...(rollout.value === undefined ? {} : { rollout: rollout.value }),
@@ -194,6 +197,7 @@ const prepareBundle = async (app: App, commit: Sha, s: Settings, line: Line, reg
     images: checkedImages.value,
     compose: files.map((file) => ({ path: file, content: readFileSync(join(root, file), "utf8") } as const)),
     routes: routed,
+    ...(blueGreen === null ? {} : { blue_green: blueGreen }),
   });
 };
 

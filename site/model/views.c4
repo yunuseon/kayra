@@ -43,6 +43,17 @@ views {
     visitor -> platform.traefik 'https://www.<domain>'
     platform.traefik -> platform.appContainers 'routes to the new release'
   }
+
+  dynamic view blueGreenSwitch {
+    title 'A blue/green deploy'
+    platform.deployer -> platform.appContainers 'starts the next copy beside the live one'
+    platform.deployer -> platform.traefik 'routes the run\'s secret header to the next copy'
+    platform.traefik -> platform.appContainers 'asks every route of the next copy'
+    platform.deployer -> platform.traefik 'replaces the app\'s file: the next copy is live'
+    visitor -> platform.traefik 'https://www.<domain>'
+    platform.traefik -> platform.appContainers 'reaches the new copy'
+    platform.deployer -> platform.appContainers 'removes the old copy after 30 seconds'
+  }
   view deliveryBoundaries of plannedDelivery {
     title 'Application delivery boundaries'
     description 'Typed interfaces inside the existing privileged process, alongside the isolated builder.'

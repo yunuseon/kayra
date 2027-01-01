@@ -1,0 +1,5 @@
+# expect: service web: has a route, so it must be copied, not stable
+# blue_green: {"services":{"web":"stable"}}
+# routes: [{"host":"www","service":"web","port":3000}]
+services:
+  web: {image: web, mem_limit: 64m, healthcheck: {test: [CMD, "true"]}}

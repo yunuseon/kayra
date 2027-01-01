@@ -155,7 +155,9 @@ if grep -Eq "^COMPOSE_FILE=.*:docker-compose[.]managed[.]yml(:|$)" .env; then
     done
 fi
 for app in $(ls apps 2>/dev/null | sed -n "s/\.json$//p"); do
-    docker ps -a --filter "label=com.docker.compose.project=$app" --format "{{.Names}}|{{.State}}|{{.Status}}" | sed "s/^/container $app /"
+    for project in $app ${app}_blue ${app}_green; do
+        docker ps -a --filter "label=com.docker.compose.project=$project" --format "{{.Names}}|{{.State}}|{{.Status}}" | sed "s/^/container $app /"
+    done
     last=$(ls runs/$app 2>/dev/null | sort | tail -1)
     [ -z "$last" ] || echo "run $app $(sed -n "s/.*\"state\":\"\([a-z]*\)\".*/\1/p" runs/$app/$last/meta.json) $last"
 done' 2>&1)" || { fail "the server answers over SSH: ${facts}"; exit 1; }

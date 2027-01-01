@@ -45,6 +45,8 @@ jq -r --arg app "$app" --arg domain "$domain" --argjson routes "$routes" --argjs
   . as $root |
   (.services // {} | to_entries[] | .key as $svc | .value as $s |
     (
+      (if $svc | ascii_downcase | endswith(".kayra.internal")
+        then "names under .kayra.internal are the platform'"'"'s: they address the copies of a blue/green app" else empty end),
       ($s | keys - allowed | .[] | "\(.) is not allowed"),
       ($s.deploy // {} | keys - ["resources", "placement", "replicas"] | .[] | "deploy.\(.) is not allowed"),
       (if ($s.deploy.resources.reservations.devices // []) | length > 0

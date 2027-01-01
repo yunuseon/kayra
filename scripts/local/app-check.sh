@@ -80,4 +80,14 @@ if violations="$(bash "${KAYRA_ROOT}/scripts/platform/compose-policy.sh" "$name"
 else
     while IFS= read -r line; do fail "compose policy: ${line}"; done <<< "$violations"
 fi
+
+# ── Blue/green ──────────────────────────────────────────────────────────────
+blue_green="$(yq -o=json -I0 '.blue_green' "$manifest")"
+if [ "$blue_green" != null ]; then
+    if problems="$(bash "${KAYRA_ROOT}/scripts/platform/blue-green-policy.sh" "$name" "$blue_green" "$routes" < "${work}/config.json")"; then
+        pass "blue/green: $(jq -r '(.services // {} | to_entries | map("\(.key) \(.value)") | join(", ")) as $listed | (if $listed == "" then "every service copied" else $listed end) + (if .overlap == false then "; this release stops the live copy first" else "" end)' <<< "$blue_green")"
+    else
+        while IFS= read -r line; do fail "$line"; done <<< "$problems"
+    fi
+fi
 exit "$failed"

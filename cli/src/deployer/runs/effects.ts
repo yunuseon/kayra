@@ -1,16 +1,19 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { randomBytes } from "node:crypto";
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { all, err, ok } from "../../lib/result.ts";
 import type { App } from "../app.ts";
 import type { Owner, RunId } from "../brand.ts";
 import { builderPrepare, builderResolve } from "../build/client.ts";
 import { appFiles, imagesFile, policy, routesFile } from "../build/compose.ts";
-import { composeRuntime, type Execute } from "../../server/runtime/compose.ts";
+import { composeRuntime, copyFile, copyLogs, downCopy, upCopy, upShared, type Execute } from "../../server/runtime/compose.ts";
+import { candidateHeader, containerFormat, copyHeader, liveCopy, parseAppContainers } from "../build/blue-green.ts";
 import { forge } from "../forges/forge.ts";
 import { forgeRepo } from "../../lib/forge-repo.ts";
 import { spawnLines } from "../process.ts";
-import { mounts, token, type Settings } from "../settings.ts";
+import { copyRoutesPath, mounts, token, type Settings } from "../settings.ts";
 import { releaseName } from "./records.ts";
+import type { Answer, CopyEffects, Observed } from "./blue-green.ts";
 import type { Effects, Env } from "./run.ts";
 import { typed } from "../../lib/typed.ts";
 
@@ -29,21 +32,72 @@ const appSecrets = (app: App) => {
  * DNS nor a way back in from outside. Its certificate is verify's to judge, not
  * readiness's: on multipass it is mkcert's, which this container does not trust.
  */
-const probe = async (url: string) => {
+const ask = async (url: string, candidate?: string) => {
   const host = new URL(url).hostname;
+  const shown = candidate === undefined ? [] : ["-H", `${candidateHeader}: ${candidate}`];
   const exit = await spawnLines(
-    ["curl", "-sk", "-o", "/dev/null", "-m", "10", "--connect-to", `${host}:443:traefik:443`, "-w", "%{http_code}", url],
+    ["curl", "-sk", "-o", "/dev/null", "-m", "10", ...shown, "--connect-to", `${host}:443:traefik:443`, "-w", `%{http_code} %header{${copyHeader}}`, url],
     { cwd: "/", env: {}, capture: true, timeoutMs: 15_000 },
     () => undefined,
   );
-  const status = Number.parseInt(exit.stdout, 10);
-  return Number.isNaN(status) ? 0 : status;
+  const [code = "", copy = ""] = exit.stdout.split(" ");
+  const status = Number.parseInt(code, 10);
+  return typed<Answer>({ status: Number.isNaN(status) ? 0 : status, copy });
 };
+
+const probe = async (url: string) => (await ask(url)).status;
 
 /** A run's page, which its commit statuses link to. */
 export const runPage = (s: Settings, who: Owner, id: RunId) => `https://deploy.${s.domain}/runs/${who}/${id}`;
 
 export const commandExecution = (log: (line: string) => void, leaseFd?: number) => typed<Execute>((argv, options) => spawnLines(argv, { ...options, timeoutMs: 20 * 60_000, ...(leaseFd === undefined ? {} : { leaseFd }) }, log));
+
+const availableMemory = () => Number(/^MemAvailable:\s+(\d+)/m.exec(readFileSync("/proc/meminfo", "utf8"))?.[1] ?? 0) * 1024;
+
+/** What a blue/green run does to this server; the deployer itself uses it to clear up as it starts. */
+export const copyEffects = (s: Settings, log: (line: string) => void, leaseFd?: number) => {
+  const exec = commandExecution(log, leaseFd);
+  const here = { cwd: "/", env: {} } as const;
+  return typed<CopyEffects>({
+    observe: async (app) => {
+      const listed = await exec(["docker", "ps", "-a", "--no-trunc", "--filter", "label=com.docker.compose.project", "--format", containerFormat], { ...here, capture: true });
+      if (listed.code !== 0) return err("docker did not say what runs");
+      const path = copyRoutesPath(s, app.name);
+      const routes = existsSync(path) ? readFileSync(path, "utf8") : undefined;
+      return ok<Observed>({ live: liveCopy(app.name, routes), routes, containers: parseAppContainers(app.name, listed.stdout) });
+    },
+    policy: (app, script, spec, routes, resolved) => {
+      const checks = routes.map(({ service, check }) => Object.freeze({ service, check: check ?? null }));
+      return exec(["bash", script, app.name, JSON.stringify(spec), JSON.stringify(checks)], { ...here, stdin: resolved });
+    },
+    memory: availableMemory,
+    token: () => randomBytes(16).toString("hex"),
+    writeCopy: (cwd, content) => {
+      writeFileSync(join(cwd, copyFile), content, { mode: 0o600 });
+      return Promise.resolve();
+    },
+    startShared: ({ app, appsDir, bundle, cwd, env }, services) => exec(upShared(app, appsDir, bundle, services), { cwd, env }),
+    startCopy: ({ app, appsDir, cwd, env }, color, services) => exec(upCopy(app, appsDir, color, services), { cwd, env }),
+    logs: (app, color) => exec(copyLogs(app, color), here),
+    removeCopy: (app, color) => exec(downCopy(app, color), here),
+    stop: (containers) => exec(["docker", "stop", ...containers], here),
+    discard: async (containers) => {
+      const stopped = await exec(["docker", "stop", ...containers], here);
+      return stopped.code === 0 ? exec(["docker", "rm", ...containers], here) : stopped;
+    },
+    route: (app, content) => {
+      const path = copyRoutesPath(s, app.name);
+      if (content === undefined) rmSync(path, { force: true });
+      else {
+        // Traefik reads no .tmp, and a rename never shows it half a file.
+        writeFileSync(`${path}.tmp`, content);
+        renameSync(`${path}.tmp`, path);
+      }
+      return Promise.resolve();
+    },
+    ask,
+  });
+};
 
 /** What one run does to this server; its files go into `scratch`, which the run removes when it ends. */
 export const effects = (s: Settings, who: Owner, id: RunId, scratch: string, log: (line: string) => void, leaseFd?: number) => typed<Effects>({
@@ -83,4 +137,5 @@ export const effects = (s: Settings, who: Owner, id: RunId, scratch: string, log
   },
   probe,
   pause: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+  copies: copyEffects(s, log, leaseFd),
 });

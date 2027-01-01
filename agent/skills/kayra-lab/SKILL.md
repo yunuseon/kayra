@@ -20,6 +20,11 @@ reproduces the upgrade path end to end:
    and the old release keeps serving.
 5. `kayra app rollback` to the first release, the registry GC, `kayra verify`.
 
+A change to blue/green deploys (`cli/src/deployer/build/blue-green.ts`,
+`cli/src/deployer/runs/blue-green.ts`, `scripts/platform/blue-green-policy.sh`)
+also runs `test/lab/blue-green.sh`, a fresh server with three apps under steady
+traffic; its header says what each step proves.
+
 ## Before you start
 
 - Run it from a kayra checkout, or a worktree of one, that holds the change

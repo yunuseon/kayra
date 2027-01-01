@@ -305,6 +305,14 @@ const routeSchema = z.strictObject({
     .describe("A path that answers 2xx or 3xx once the app is ready; a deploy waits for it. Without one, the route's own path must answer below 500."),
 });
 
+const blueGreenSchema = z.strictObject({
+  services: z
+    .record(serviceNameSchema, z.enum(["copied", "stable", "single"]))
+    .optional()
+    .describe("Where a service runs. copied: in each copy, so two at once during a deploy; what a service with a route is. stable: once, shared by both copies, such as a database. single: in the copy, but never two at once, such as a worker. Every service without a route must be listed."),
+  overlap: z.boolean().optional().describe("false for a release that must not run beside the one before it, such as one whose migration the old code cannot live with: the live copy is stopped first, so the app is away until the new one answers. true by default."),
+});
+
 /** app.yml, at the root of an app's repository: the app contract. */
 export const appManifestSchema = z.strictObject({
   name: appNameSchema.describe("The app's name, as in the server.yml entry."),
@@ -312,6 +320,7 @@ export const appManifestSchema = z.strictObject({
   routes: z.array(routeSchema).optional().describe("How the app is reached: each route a host (and path) to a service's port. Read at the commit being deployed; a new host needs kayra apps."),
   secrets: z.array(z.string()).optional().describe("Secret keys; their values come from the fleet's secrets.yml, under app_secrets.<app>."),
   config: z.array(z.string()).optional().describe("Config keys; their values come from the fleet's apps/<app>.yml."),
+  blue_green: blueGreenSchema.optional().describe("Opt in to blue/green deploys: the next release starts beside the live one and takes over once it answers. Without it, a deploy replaces the app's containers in place."),
   rollout: rolloutManifestSchema.optional().describe("Application-owned rollout strategy and capabilities for an explicitly registered Swarm app."),
 });
 

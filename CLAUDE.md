@@ -164,6 +164,7 @@ routes:                                       # <host>.<domain>[path] → a serv
   - {host: app, service: web, port: 3000, check: /healthz}   # must answer 2xx/3xx before a deploy counts
 secrets: [DATABASE_PASSWORD]
 config: [FEATURE_FLAGS]
+blue_green: {services: {db: stable}}          # optional; without it a deploy replaces the containers in place
 ```
 
 Plus, per artifact, `docker/image.json` — `{image: "<app>/<name>", dockerfile, context, inputs}`, all relative to the app root — and its Dockerfile. **The Dockerfile is the whole build**: checks such as typecheck run inside it, so the build agent needs no toolchain.
@@ -186,6 +187,7 @@ On the server:
 ├── apps/<app>.json                  ← the registration, by the app role: what may deploy where
 ├── app-secrets/<app>/<KEY>          ← written by bin/app-apply, read by the deployer only
 ├── runs/<app>/<id>/{meta.json,log}  ← every run, newest 50 per app (runs/_gc, runs/_renovate: the jobs)
+├── traefik/dynamic/app_<app>.yml    ← a blue/green app's live copy, written by the deployer
 ├── releases/<app>/<time>-<sha>.env  ← every successful deploy: rollback and GC work from these
 ├── deployer/                        build context of both images: Dockerfiles + app/ (code, scripts)
 └── bin/app-apply <app>              secrets on stdin → files
@@ -207,6 +209,19 @@ Rules that keep apps untrusted-safe:
 - **What is registered on a server is its set of `apps/<app>.json` files** — `apps-prune.yml`, the registry GC and both daemons read them. Never register an app any other way.
 - **Never export `COMPOSE_PROJECT_NAME` in the deployer** *(checked)*. Deploys pass `-p <app>`; an exported name would beat it.
 - **Known gap:** the registry is unauthenticated on `platform-internal`, and BuildKit `RUN` steps reach it, so one app's build could overwrite another app's images. Fine while every app is ours or a trusted customer's; per-app registry credentials (Zot) come before the first untrusted tenant.
+
+### Blue/green (opt-in, `blue_green` in `app.yml`)
+
+Operators' version: the site's `site/src/content/docs/concepts/blue-green.mdx`. The pure part is `cli/src/deployer/build/blue-green.ts`, the run `cli/src/deployer/runs/blue-green.ts`. Without the key a deploy is exactly the in-place one.
+
+- **Three compose projects:** `<app>` holds what both copies share (`stable`: its volumes never move), `<app>_blue` and `<app>_green` a copy each. An app's name has no underscore, so these are nobody else's. Whatever looks an app's containers up by project asks for all three (`appProjects` in `cli/src/contracts/app-copies.ts`; `app-remove`, `app-restore`, `verify.sh` by hand).
+- **`/opt/platform/traefik/dynamic/app_<app>.yml` is the one record of which copy is live.** Written beside and renamed, so Traefik never reads half a file. Never keep a second record: a deployer that was killed reads this one at its start and removes the other copy (`clearCopies`).
+- **An error in one file of that directory stops Traefik reading all of it**, the platform's own middlewares included: it keeps what it had, and has nothing after a restart. So the file is generated from checked brands only, never with an empty `routers` or `services`.
+- **A copy's file is derived from the admitted config**, after `compose-policy.sh` passed it and `blue-green-policy.sh` passed the arrangement. Never admit one document and run another.
+- **Nothing is guessed about what may run twice.** A service without a route that `app.yml` does not place is refused. A new way for two copies to hurt each other gets a rule in `scripts/platform/blue-green-policy.sh` and a case in `ci/tests/blue-green-policy/cases/`.
+- **Traefik reaches a copy at `<service>.<color>.<app>.kayra.internal`** on `platform-public`, where every app is: the compose policy refuses a service named under `.kayra.internal`, or another app could answer for it.
+- **With `overlap: false` a failed release leaves the app down.** Its migration may have run; starting the old code again by itself could damage data. Never add an automatic way back there.
+- **The lab:** `test/lab/blue-green.sh`, three apps under steady traffic.
 
 ### Config and secrets
 

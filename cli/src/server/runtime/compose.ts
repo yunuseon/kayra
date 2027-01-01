@@ -1,3 +1,4 @@
+import { appProjects, copyProject, type Color } from "../../contracts/app-copies.ts";
 import { typed } from "../../lib/typed.ts";
 import type { Argv } from "../../contracts/process.ts";
 
@@ -43,20 +44,48 @@ export const up = (app: ComposeApp, appsDir: string, bundle: ComposeBundle) => t
   "docker", ...project(app, appsDir, bundle), "-f", routesFile, "up", "-d", "--wait", "--wait-timeout", "180", "--remove-orphans",
 ]);
 
+/** A blue/green app's copy, written beside the app's own files. */
+export const copyFile = "copy.json";
+
+/** The services both copies share, in the app's own project; nothing else there is touched. */
+export const upShared = (app: ComposeApp, appsDir: string, bundle: ComposeBundle, services: readonly string[]) => typed<Argv>([
+  "docker", ...project(app, appsDir, bundle), "-f", routesFile, "up", "-d", "--wait", "--wait-timeout", "180", ...services,
+]);
+
+/** Services of one copy. The file is already resolved but for environment keys without a value, which still come from the environment. */
+export const upCopy = (app: ComposeApp, appsDir: string, color: Color, services: readonly string[]) => {
+  const dir = `${appsDir}/${app.name}`;
+  return typed<Argv>([
+    "docker", "compose", "-p", copyProject(app.name, color), "--project-directory", dir, "--env-file", `${dir}/.env`, "--env-file", imagesFile, "-f", copyFile,
+    "up", "-d", "--wait", "--wait-timeout", "180", ...services,
+  ]);
+};
+
+/** A copy gone, with the nameless volumes its images asked for: the policy lets it have no other. */
+export const downCopy = (app: ComposeApp, color: Color) => typed<Argv>(["docker", "compose", "-p", copyProject(app.name, color), "down", "--remove-orphans", "--volumes"]);
+
+export const copyLogs = (app: ComposeApp, color: Color) => typed<Argv>(["docker", "compose", "-p", copyProject(app.name, color), "logs", "--no-color", "--tail", "50"]);
+
 export const composeRuntime = (exec: Execute) => typed<ComposeRuntime>({
   config: ({ app, appsDir, bundle, cwd, env }) => exec(config(app, appsDir, bundle), { cwd, env, capture: true }),
   up: ({ app, appsDir, bundle, cwd, env }) => exec(up(app, appsDir, bundle), { cwd, env }),
 });
 
-/** A point-in-time Docker query for running or restarting project containers only. */
+/**
+ * A point-in-time Docker query: running or restarting containers of the
+ * project, or a blue/green copy in any state. Docker starts a copy again
+ * itself after a reboot; one that stays stopped was stopped for a release
+ * whose migration its code may not live with, and nobody starts it unasked.
+ */
 export type ComposeProjectObservation = "present" | "absent" | "unavailable";
 
 export const observeComposeProject = async (app: ComposeApp, observe: Observe) => {
-  const exit = await observe(
-    ["docker", "ps", "-q", "--filter", `label=com.docker.compose.project=${app.name}`, "--filter", "status=running", "--filter", "status=restarting"],
+  // Filters on one label name are joined with and, so each project is asked for on its own.
+  const exits = await Promise.all(appProjects(app.name).map((name) => observe(
+    ["docker", "ps", "-q", "--filter", `label=com.docker.compose.project=${name}`, ...(name === app.name ? ["--filter", "status=running", "--filter", "status=restarting"] : ["-a"])],
     { cwd: "/", env: {}, capture: true, timeoutMs: 30_000 },
-  );
-  return typed<ComposeProjectObservation>(exit.code !== 0 ? "unavailable" : exit.stdout.trim() === "" ? "absent" : "present");
+  )));
+  return typed<ComposeProjectObservation>(exits.some((exit) => exit.code !== 0) ? "unavailable" : exits.every((exit) => exit.stdout.trim() === "") ? "absent" : "present");
 };
 
 /** An observation failure must not cause the legacy restorer to deploy over a running app. */

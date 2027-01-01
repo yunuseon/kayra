@@ -1,0 +1,7 @@
+services:
+  web:
+    image: ${WEB_IMAGE:?}
+    environment:
+      GREETING: ${GREETING:?required}
+    healthcheck: {test: [CMD, wget, -qO-, "http://127.0.0.1:8080/healthz"], interval: 2s, start_period: 60s, start_interval: 500ms}
+    mem_limit: 128m

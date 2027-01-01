@@ -1,4 +1,5 @@
 import type { DeploymentHealth } from "../../contracts/deployment-health.ts";
+import { appProjects } from "../../contracts/app-copies.ts";
 import { readFileSync, statfsSync } from "node:fs";
 import { typed } from "../../lib/typed.ts";
 
@@ -35,10 +36,10 @@ const unwell = (container: Container) =>
 
 const containerProblems = (containers: readonly Container[], apps: HealthFacts["apps"]) =>
   Object.freeze([
-    ...["platform", ...apps.map((app) => app.name)].flatMap((project) =>
+    ...["platform", ...apps.flatMap((app) => appProjects(app.name))].flatMap((project) =>
       Object.freeze(containers.filter((container) => container.project === project && unwell(container)).map((container) => `${project}: ${container.name} ${container.status}`)),
     ),
-    ...apps.filter((app) => app.released && !containers.some((container) => container.project === app.name)).map((app) => `${app.name}: no containers`),
+    ...apps.filter((app) => app.released && !containers.some((container) => appProjects(app.name).includes(container.project))).map((app) => `${app.name}: no containers`),
   ]);
 
 export const assess = (facts: HealthFacts) => {

@@ -1,0 +1,7 @@
+# The blue/green lab's app with a database: one Postgres, shared by both
+# copies, and a migration that runs while the old copy still writes.
+name: orders
+compose: [deploy/compose.yml]
+routes:
+  - {host: orders, service: web, port: 8080}
+secrets: [DATABASE_PASSWORD]

@@ -1,0 +1,6 @@
+# expect: service web-blue: web is called that in its copy
+# blue_green: {"services":{"web-blue":"stable"}}
+# routes: [{"host":"www","service":"web","port":3000}]
+services:
+  web: {image: web, mem_limit: 64m, healthcheck: {test: [CMD, "true"]}}
+  web-blue: {image: db, mem_limit: 64m}

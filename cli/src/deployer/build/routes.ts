@@ -106,7 +106,8 @@ const routerName = (app: AppName, index: number, route: Route) => `${app}-${Stri
 /** A Traefik service per service and port, so one container can serve two ports. */
 const backendName = (app: AppName, route: Route) => `${app}-${route.service}-${String(route.port)}`;
 
-const rule = (route: Route, domain: string) =>
+/** A route as a Traefik rule. */
+export const routeRule = (route: Route, domain: string) =>
   [`Host(\`${route.host}.${domain}\`)`, ...(route.path === undefined ? [] : [`PathPrefix(\`${route.path}\`)`])].join(" && ");
 
 /** A route's labels. Security headers need none: the websecure entrypoint gives them to every router. */
@@ -115,7 +116,7 @@ const routeLabels = (app: AppName, domain: string, route: Route, index: number) 
   const limit = `${routerName(app, index, route)}-limit`;
   const backend = backendName(app, route);
   return typed<readonly (readonly [string, string])[]>([
-    [`${router}.rule`, rule(route, domain)],
+    [`${router}.rule`, routeRule(route, domain)],
     [`${router}.entrypoints`, "websecure"],
     [`${router}.tls.certresolver`, "le"],
     [`${router}.service`, backend],

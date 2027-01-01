@@ -1,0 +1,9 @@
+# expect: nothing
+# blue_green: {"services":{"db":"stable","worker":"single","cache":"copied"}}
+# routes: [{"host":"www","service":"web","port":3000}]
+services:
+  web: {image: web, mem_limit: 64m, healthcheck: {test: [CMD, "true"]}, depends_on: [db, cache]}
+  cache: {image: cache, mem_limit: 64m}
+  worker: {image: web, mem_limit: 64m, depends_on: [db, web]}
+  db: {image: db, mem_limit: 64m, volumes: [data:/data]}
+volumes: {data: }

@@ -1,0 +1,5 @@
+# expect: nothing
+# blue_green: {}
+# routes: [{"host":"www","service":"web","port":3000,"check":"/ready"}]
+services:
+  web: {image: web, mem_limit: 64m}

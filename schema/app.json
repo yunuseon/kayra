@@ -98,6 +98,33 @@
         "type": "string"
       }
     },
+    "blue_green": {
+      "description": "Opt in to blue/green deploys: the next release starts beside the live one and takes over once it answers. Without it, a deploy replaces the app's containers in place.",
+      "type": "object",
+      "properties": {
+        "services": {
+          "description": "Where a service runs. copied: in each copy, so two at once during a deploy; what a service with a route is. stable: once, shared by both copies, such as a database. single: in the copy, but never two at once, such as a worker. Every service without a route must be listed.",
+          "type": "object",
+          "propertyNames": {
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]*$"
+          },
+          "additionalProperties": {
+            "type": "string",
+            "enum": [
+              "copied",
+              "stable",
+              "single"
+            ]
+          }
+        },
+        "overlap": {
+          "description": "false for a release that must not run beside the one before it, such as one whose migration the old code cannot live with: the live copy is stopped first, so the app is away until the new one answers. true by default.",
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false
+    },
     "rollout": {
       "description": "Application-owned rollout strategy and capabilities for an explicitly registered Swarm app.",
       "type": "object",

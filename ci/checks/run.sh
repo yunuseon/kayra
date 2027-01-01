@@ -225,11 +225,13 @@ fleet_yaml() {
 }
 
 # The fleet's own playbooks (servers/<name>/setup.yml) and roles, by kayra's
-# rules; a playbook may name kayra's roles too.
+# rules; a playbook may name kayra's roles too. --project-dir: with kayra's
+# config ansible-lint takes kayra for the project, and passes the fleet's
+# roles without having looked into them.
 fleet_ansible() {
     local files
-    mapfile -t files < <(ls "$F"/servers/*/setup.yml 2>/dev/null; [ ! -d "$F/roles" ] || echo "$F/roles")
-    [ "${#files[@]}" -eq 0 ] || (cd "$F" && ANSIBLE_ROLES_PATH="$F/roles:$E/ansible/roles" ansible-lint --offline -c "$E/ansible/.ansible-lint" "${files[@]}")
+    mapfile -t files < <(ls -d "$F"/servers/*/setup.yml "$F"/roles 2>/dev/null)
+    [ "${#files[@]}" -eq 0 ] || (cd "$F" && ANSIBLE_ROLES_PATH="$F/roles:$E/ansible/roles" ansible-lint --offline --project-dir "$F" -c "$E/ansible/.ansible-lint" "${files[@]}")
 }
 
 fleet_tofu_dirs() { ls -d "$F"/servers/*/terraform "$F"/dns/terraform 2>/dev/null; }

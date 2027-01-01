@@ -10,6 +10,8 @@
 #             each redirect_domains domain and its www
 #   edge:     every edge_routes name answers, not 5xx
 #   nas:      nothing of its own: its stacks are monitor.extra
+#   custom:   refused: only its own setup.yml knows what it serves, so its
+#             pages are monitor.extra, each with server: <name>
 # plus monitor.extra as given. Every certificate must have 10 days left. Each
 # name of a watched server is pinned to its inventory's address, as verify
 # does, so home names resolve from wherever the monitor runs.
@@ -80,6 +82,10 @@ watched() {
 # Command substitutions swallow a failure (bash 3.2 has no inherit_errexit): check first.
 watch="$(yq -r '.monitor.watch // [] | .[]' "$vars")"
 pinned="$(yq -r '.monitor.extra // [] | .[] | select(.server != null) | .server' "$vars")"
+for server in $watch; do
+    [ "$(yq -r '.kind' "${FLEET_ROOT}/servers/${server}/server.yml" 2>/dev/null)" != custom ] \
+        || { echo "monitor: ${server} is a custom server, whose pages only its setup.yml knows: take it off monitor.watch and list them in monitor.extra, each with server: ${server}" >&2; exit 1; }
+done
 for server in $watch $pinned; do
     [ -f "${FLEET_ROOT}/servers/${server}/server.yml" ] || { echo "monitor: ${name} watches ${server}, which is no server of this fleet" >&2; exit 1; }
     [ -n "$(address_of "$server")" ] || { echo "monitor: ${server}'s inventory.ini names no ansible_host" >&2; exit 1; }

@@ -1,0 +1,4 @@
+---
+- name: Say where the tunnel ends
+  ansible.builtin.debug:
+    msg: "{{ tunnel.address }}"

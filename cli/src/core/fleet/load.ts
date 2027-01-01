@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import { join, sep } from "node:path";
-import { filesIn, foldersIn, textAt } from "../adapters/fs.ts";
+import { filesIn, foldersIn, textAt, textsUnder } from "../adapters/fs.ts";
 import { fleetRoot, serverDir, serverName, within, type AbsolutePath, type FleetRoot } from "./brand.ts";
 import { parseServer } from "./parse.ts";
 import { fields } from "../../lib/yaml.ts";
@@ -16,10 +16,11 @@ export const findFleetRoot = (from: AbsolutePath) => {
 };
 
 /** Every file of a server, read once: what every command, and validate, works from. */
-const readServer = (root: FleetRoot, entry: string) => {
+const readServer = (root: FleetRoot, roles: string, entry: string) => {
   const name = serverName(entry);
   if (!name.ok) return err(`servers/${entry}: ${name.error}`);
   const dir = serverDir(root, name.value);
+  const setup = textAt(join(dir, "setup.yml"));
   const server = parseServer({
     name: name.value,
     dir,
@@ -27,6 +28,7 @@ const readServer = (root: FleetRoot, entry: string) => {
     vars: textAt(join(dir, "vars.yml")),
     secrets: textAt(join(dir, "secrets.yml")),
     inventory: textAt(join(dir, "inventory.ini")),
+    setup: setup === undefined ? undefined : `${setup}\n${roles}`,
     hasTerraform: existsSync(join(dir, "terraform")),
     stacks: foldersIn(join(dir, "stacks")).map((stack) => ({ name: stack, compose: textAt(join(dir, "stacks", stack, "compose.yaml")) } as const)),
     appValues: filesIn(join(dir, "apps"), ".yml").map((file) => ({ file, text: textAt(join(dir, "apps", file)) ?? "" } as const)),
@@ -41,15 +43,17 @@ const checkDefaults = (root: FleetRoot) => {
   return map(checkSettings("servers/defaults.yml", values.value, defaultsSchema, knownSettings(undefined)), () => true);
 };
 
-const fleetOf = (root: FleetRoot) =>
-  map(
+const fleetOf = (root: FleetRoot) => {
+  const roles = textsUnder(join(root, "roles")).join("\n");
+  return map(
     all(
       foldersIn(join(root, "servers"))
         .filter((entry) => existsSync(join(root, "servers", entry, "server.yml")))
-        .map((entry) => readServer(root, entry)),
+        .map((entry) => readServer(root, roles, entry)),
     ),
     (servers) => ({ root, servers } as const),
   );
+};
 
 export const loadFleet = (root: FleetRoot) =>
   attempt(() => flatMap(checkDefaults(root), () => fleetOf(root)), (why) => `the fleet could not be read: ${why}`);

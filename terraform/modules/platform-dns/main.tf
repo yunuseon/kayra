@@ -46,7 +46,7 @@ locals {
   ])
   subdomains = toset(concat(local.platform_subdomains, local.app_subdomains))
 
-  # A host's name in the zone: www under ippo-club.net in ippo-club.net is www;
+  # A host's name in the zone: www under example.net in example.net is www;
   # under shop.example.com in example.com it is www.shop. The bare domain is
   # "@" in its own zone, else the rest of it (shop).
   suffix = local.domain == var.zone ? "" : trimsuffix(local.domain, ".${var.zone}")

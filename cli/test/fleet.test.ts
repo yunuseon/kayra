@@ -19,7 +19,7 @@ test("a server's kind defaults to platform", () => {
 });
 
 test("a server is refused for what would break a command later", () => {
-  strictEqual(refused("kind: castle\ntarget: home\ndomain: a.test"), "kind must be platform, edge, nas, not 'castle'");
+  strictEqual(refused("kind: castle\ntarget: home\ndomain: a.test"), "kind must be platform, edge, nas, custom, not 'castle'");
   strictEqual(refused("target: moon\ndomain: a.test"), "target must be multipass, hetzner, home, not 'moon'");
   strictEqual(refused("target: home"), "domain is required");
   strictEqual(refused("- a list"), "is not a YAML mapping");
@@ -132,6 +132,27 @@ test("vars.yml holds the kind's settings and nothing else", () => {
     refused("kind: edge\ntarget: multipass\ndomain: a.test", { secrets: "x: y\n", vars: "edge_routes: [{subdomains: [git], upstream: 'h:1'}]\n" }),
     "accepted",
   );
+});
+
+test("a server's own setup.yml may use settings kayra does not know, and only those", () => {
+  const setup = "- hosts: servers\n  roles: [tunnel]\n\naddress: '{{ tunnel.address }}'\n";
+  const custom = (vars: string, overrides: Partial<ServerFiles> = {}) =>
+    refused("kind: custom\ntarget: home\ndomain: a.test", { setup, vars, ...overrides });
+  strictEqual(custom("", { setup: undefined }), "kind custom needs a setup.yml next to it: the playbook that sets this server up");
+  strictEqual(custom("tunnel: {address: 10.0.0.1/24}\n"), "accepted");
+  strictEqual(custom("tunel: {}\n"), "vars.yml: 'tunel' is not a setting, and neither setup.yml nor the fleet's roles use it");
+  strictEqual(custom("git_token: abc\n", { setup: `${setup}{{ git_token }}` }), "vars.yml: 'git_token' is a secret — it goes in secrets.yml");
+  strictEqual(custom("monitor: 3\n", { setup: `${setup}{{ monitor }}` }).startsWith("vars.yml: monitor: "), true);
+  strictEqual(refused("target: home\ndomain: a.test", { setup, vars: "tunnel: {}\n" }), "accepted");
+  strictEqual(refused("target: home\ndomain: a.test", { vars: "tunnel: {}\n" }), "vars.yml: 'tunnel' is not a setting");
+  strictEqual(custom("kayra_dir: opt\n"), "vars.yml: kayra_dir 'opt' is not an absolute path");
+});
+
+test("where kayra records its version on a server", () => {
+  const recorded = (kind: string, vars: string) => server("box", `kind: ${kind}\ntarget: home\ndomain: a.test`, { setup: "", vars }).versionFile;
+  strictEqual(recorded("custom", ""), "/opt/kayra/version");
+  strictEqual(recorded("custom", "kayra_dir: /data/.kayra\n"), "/data/.kayra/version");
+  strictEqual(recorded("nas", "nas_root: /data\n"), "/data/.kayra/version");
 });
 
 test("a file that is not valid YAML is an error, not a crash", () => {

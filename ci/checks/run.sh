@@ -64,7 +64,11 @@ engine_compose_files() {
     echo "$E/ansible/roles/restic-backup/files/docker-compose.yml"
     echo "$E/ansible/roles/restic-backup/files/docker-compose.postgres.yml"
 }
-fleet_compose_files() { ls "$F"/servers/*/stacks/*/compose.yaml 2>/dev/null; }
+# The fleet's own compose files: its servers' stacks, and what its roles deploy.
+fleet_compose_files() {
+    ls "$F"/servers/*/stacks/*/compose.yaml 2>/dev/null
+    [ ! -d "$F/roles" ] || find "$F/roles" -type f \( -name '*compose*.yml' -o -name '*compose*.yaml' \)
+}
 
 # "Every version is pinned exactly": no missing, floating or major-only tag.
 # Reads `file|image` lines. ${VAR} images are set by the platform at deploy.
@@ -220,6 +224,16 @@ fleet_yaml() {
     yamllint --strict -c "$E/ci/checks/yamllint.yml" "${files[@]}"
 }
 
+# The fleet's own playbooks (servers/<name>/setup.yml) and roles, by kayra's
+# rules; a playbook may name kayra's roles too. --project-dir: with kayra's
+# config ansible-lint takes kayra for the project, and passes the fleet's
+# roles without having looked into them.
+fleet_ansible() {
+    local files
+    mapfile -t files < <(ls -d "$F"/servers/*/setup.yml "$F"/roles 2>/dev/null)
+    [ "${#files[@]}" -eq 0 ] || (cd "$F" && ANSIBLE_ROLES_PATH="$F/roles:$E/ansible/roles" ansible-lint --offline --project-dir "$F" -c "$E/ansible/.ansible-lint" "${files[@]}")
+}
+
 fleet_tofu_dirs() { ls -d "$F"/servers/*/terraform "$F"/dns/terraform 2>/dev/null; }
 
 fleet_tofu_fmt() {
@@ -268,6 +282,16 @@ rule_platform_names_no_app() {
     for app in $(yq -N '.apps // [] | .[].name' "$F"/servers/*/server.yml | sort -u); do
         grep -rnw --exclude-dir=node_modules "$app" "$E" \
             | grep -vE '^[^:]+:[0-9]+:[[:space:]]*(#|//|<!--)'
+    done | none
+}
+
+# "kayra knows no fleet by name": none of its servers' domains is anywhere in
+# it. The fleet checks this, since a list of names kept in kayra would itself
+# publish them. Test domains (.test, .example, example.com) are anybody's.
+rule_platform_names_no_domain() {
+    local domain
+    for domain in $(yq -N '.domain' "$F"/servers/*/server.yml | grep -vE '(^|\.)(test|example|example\.(com|net|org))$' | sort -u); do
+        grep -rnF --exclude-dir=node_modules --exclude-dir=.git "$domain" "$E"
     done | none
 }
 
@@ -326,11 +350,13 @@ fi
 if [ -n "$F" ]; then
     check fleet:shellcheck fleet_shell
     check fleet:yamllint fleet_yaml
+    check fleet:ansible-lint fleet_ansible
     check fleet:tofu-fmt fleet_tofu_fmt
     check fleet:tofu-validate fleet_tofu_validate
     check fleet:kayra-validate fleet_kayra_validate
     check fleet:rule:no-tls-true rule_fleet_no_tls_true
     check fleet:rule:platform-names-no-app rule_platform_names_no_app
+    check fleet:rule:platform-names-no-domain rule_platform_names_no_domain
     check fleet:rule:images-are-pinned rule_fleet_images_are_pinned
     check fleet:rule:no-private-keys rule_fleet_no_private_keys
     check fleet:rule:states-encrypted rule_fleet_states_encrypted

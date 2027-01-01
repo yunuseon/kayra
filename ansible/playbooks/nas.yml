@@ -5,7 +5,7 @@
 # could reset. Everything runs as containers from files below nas_root, and
 # the play stops before any change if a path it writes lies outside. What it
 # backs up may lie anywhere: mounted read-only, and only if it already exists
-# (the restic-backup role asserts so).
+# (the restic-backup role asserts so, in finish.yml).
 #
 # Usage: kayra setup <server>  (for servers with kind: nas)
 # =============================================================================
@@ -31,10 +31,4 @@
       loop: "{{ [restic_backup.dir, compose_stacks.dir, kayra_dir] }}"
 
   roles:
-    - restic-backup
     - compose-stacks
-
-  post_tasks:
-    - name: Record which kayra set this server up
-      ansible.builtin.import_role:
-        name: kayra-version

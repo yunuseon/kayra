@@ -99,7 +99,7 @@ asks for no password. See the [MCP reference](../mcp/).
 | `kayra up <server>` | Provision, set up everything, point `/etc/hosts` at it (multipass) |
 | `kayra provision <server>` | Create or update the machine (target home: build the image to import) |
 | `kayra deploy <server>` | Host setup and every app, no provisioning |
-| `kayra setup <server>` | The host layer only: the playbook for the server's kind |
+| `kayra setup <server>` | The host layer only: the playbook for the server's kind, then its own `setup.yml` |
 | `kayra verify <server>` | Whether a platform server works as its users see it: logins, real certificates, a refused unsigned webhook, every app hostname, the registrations, containers, last runs and open alerts. `deploy` and `up` run it at the end. A server set up by another kayra than the one that runs is noted (`!`), not failed: it still works, and every server runs the last release until a rollout reaches it |
 | `kayra plan <server>` | What `provision` and `setup` would change, changing nothing: OpenTofu's plan and the playbook in check mode with diffs (files holding secrets only say that they would change). Works from any branch |
 | `kayra apps <server>` | Make the server's apps match `server.yml`: register each, remove the rest (data kept) |
@@ -276,7 +276,7 @@ nas     nas       home     example.com               192.168.1.141    off       
   The system's trust store counts, so a multipass server's mkcert certificate
   is trusted where mkcert installed its root.
 - **KAYRA** is the kayra that last set the server up, as its setup recorded
-  it (`/opt/kayra/version`; on a NAS `<nas_root>/.kayra/version`), read over
+  it (`/opt/kayra/version`; on a NAS `<nas_root>/.kayra/version`, on a custom server under its `kayra_dir`), read over
   SSH once SSH is open, as the inventory says and never asking (batch mode, no
   host key to confirm). Where it is not the kayra that runs, the fleet's pin,
   the pin follows it: `1.2.2 → 1.2.3` is what `kayra setup` (`kayra deploy` on

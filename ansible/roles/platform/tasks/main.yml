@@ -10,7 +10,7 @@
 
 - name: Check Renovate has a token
   ansible.builtin.assert:
-    that: renovate_token | length > 0 or 'RENOVATE_TOKEN' in (forgejo_config.tokens | default([]) | map(attribute='secret'))
+    that: renovate_token | length > 0 or 'RENOVATE_TOKEN' in tokens_from_setup or 'RENOVATE_TOKEN' in (forgejo_config.tokens | default([]) | map(attribute='secret'))
     fail_msg: renovate_repositories is set, so renovate_token must be set in servers/{{ server }}/secrets.yml
   when: renovate_repositories | length > 0
 
@@ -303,7 +303,7 @@
 
 # Read by the builder and the deployer as uid 1000. An empty var leaves the file as it is:
 # on a server whose Forgejo mints them (forgejo_config.tokens), that role
-# writes them.
+# writes them; the ones in tokens_from_setup, the server's own setup.yml.
 - name: Create platform secrets directory
   ansible.builtin.file:
     path: "{{ platform_dir }}/platform-secrets"

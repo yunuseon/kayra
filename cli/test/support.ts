@@ -23,6 +23,7 @@ export const files = (name: string, descriptor: string, overrides: Partial<Serve
     vars: "",
     secrets: "token: ENC[AES256_GCM,data:AA==,iv:AA==,tag:AA==,type:str]\nsops:\n    age:\n        - recipient: age1test\n",
     inventory: `[servers]\n${name} ansible_host=192.0.2.9 ansible_user=deploy ansible_ssh_private_key_file=/keys/${name}\n`,
+    setup: undefined,
     hasTerraform: true,
     stacks: [],
     appValues: [],

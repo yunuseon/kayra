@@ -26,8 +26,6 @@
     - edge-proxy
     - role: ntfy
       when: ntfy is defined
-    - role: monitor
-      when: monitor is defined
     - backup-check
 
   # ufw predates the repo on adopted servers: a second, drifting copy of the
@@ -46,8 +44,3 @@
       ansible.builtin.command: ufw disable
       when: "'Status: active' in ufw_status.stdout"
       changed_when: true
-
-  post_tasks:
-    - name: Record which kayra set this server up
-      ansible.builtin.import_role:
-        name: kayra-version

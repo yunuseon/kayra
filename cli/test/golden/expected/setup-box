@@ -1,6 +1,7 @@
 {"argv":["bash","<kayra>/scripts/local/require-main.sh","box"],"env":{"FLEET_ROOT":"<fleet>"}}
 {"argv":["bash","<kayra>/scripts/local/home-reach.sh","box","nas"],"env":{"FLEET_ROOT":"<fleet>"}}
 {"argv":["ansible-galaxy","collection","install","-r","<kayra>/ansible/requirements.yml"],"env":{}}
-{"argv":["ansible-playbook","-i","<fleet>/servers/box/inventory.ini","<kayra>/ansible/playbooks/nas.yml","-e","server=box","-e","server_dir=<fleet>/servers/box","-e","domain=example.com","-e","target=home","-e","kayra_version=<version>"],"env":{"ANSIBLE_CONFIG":"<kayra>/ansible/ansible.cfg"}}
+{"argv":["ansible-playbook","-i","<fleet>/servers/box/inventory.ini","<kayra>/ansible/playbooks/nas.yml","-e","server=box","-e","server_dir=<fleet>/servers/box","-e","domain=example.com","-e","target=home"],"env":{"ANSIBLE_CONFIG":"<kayra>/ansible/ansible.cfg"}}
+{"argv":["ansible-playbook","-i","<fleet>/servers/box/inventory.ini","<kayra>/ansible/playbooks/finish.yml","-e","server=box","-e","server_dir=<fleet>/servers/box","-e","domain=example.com","-e","target=home","-e","server_kind=nas","-e","kayra_version=<version>","-e","kayra_dir=/volume2/.kayra"],"env":{"ANSIBLE_CONFIG":"<kayra>/ansible/ansible.cfg"}}
 --- stdout
 --- exit 0

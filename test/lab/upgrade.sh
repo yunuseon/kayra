@@ -481,7 +481,8 @@ cat > "${own}/setup.yml" <<'EOF'
 EOF
 yq -i '.greeter.text = "hello"' "${own}/vars.yml"
 (cd "$fleet" && SOPS_AGE_KEY_FILE="${work}/age-key.txt" sops set "servers/${server}/secrets.yml" '["greeter_secret"]' '"from-the-fleet"')
-greeting() { multipass exec "$vm_name" -- sudo cat /opt/greeting 2>/dev/null; }
+# Silenced inside the VM: multipass exec never returns once it has output to write to this Mac's /dev/null.
+greeting() { multipass exec "$vm_name" -- sudo sh -c 'cat /opt/greeting 2>/dev/null || true'; }
 kayra_cmd validate "$server" >> "$log" 2>&1 || die "kayra validate refuses what the server's own setup uses"
 yq '.greter = {}' "${own}/vars.yml" > "${work}/vars-typo.yml"
 cp "${own}/vars.yml" "${work}/vars.yml"

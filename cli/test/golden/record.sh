@@ -77,6 +77,7 @@ grep -v '^#' "${here}/cases" | while IFS='|' read -r case stdin arguments; do
     status=0
     stdout="$(cd "$fleet" && echo "$stdin" | PATH="${tmp}/bin:${PATH}" "${command[@]}" 2>/dev/null)" || status=$?
     { echo "--- stdout"; [ -z "$stdout" ] || echo "$stdout"; echo "--- exit ${status}"; } >> "$TRACE"
-    sed -i.bak -e "s/kayra_version=${version}/kayra_version=<version>/g" -e "s/KAYRA_VERSION=${version}/KAYRA_VERSION=<version>/g" -e "s|${infrastructure}|<kayra>|g" -e "s|${fleet}|<fleet>|g" -e "s|${HOME}|~|g" "$TRACE"
+    # The engine's path only where a path begins: in the checks it is /kayra, which ends /opt/kayra too.
+    sed -i.bak -e "s/kayra_version=${version}/kayra_version=<version>/g" -e "s/KAYRA_VERSION=${version}/KAYRA_VERSION=<version>/g" -e "s|\\([^[:alnum:]._-]\\)${infrastructure}|\\1<kayra>|g" -e "s|${fleet}|<fleet>|g" -e "s|${HOME}|~|g" "$TRACE"
     rm "${TRACE}.bak"
 done

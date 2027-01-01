@@ -25,15 +25,13 @@ repository so Kayra uses the fleet's pinned package.
     Declare the key in the app's `app.yml`. Put its value in the fleet's
     `apps/shop.yml` for configuration or `app_secrets.shop` in
     `secrets.yml` for a secret. Run `kayra validate shop-test` and
-    `kayra apps shop-test`. For Compose, registration changes can redeploy
-    the already-running release with its updated inputs. For managed Swarm,
-    use an explicit release request to apply the new input generation.
+    `kayra apps shop-test`. A changed registration deploys
+    the running release again with its new inputs.
   </TabItem>
   <TabItem label="Application release">
-    Keep the fleet registration in place. For Compose, push to the registered
+    Keep the fleet registration in place. Push to the registered
     ref or request a deployment with `kayra app deploy shop-test shop`.
-    For managed Swarm, build and prepare the exact commit with a request UUID.
-    Check the app route and the corresponding run or managed deployment status.
+    Check the app's route and the run.
   </TabItem>
   <TabItem label="Kayra version">
     Update the pinned dev dependency and lockfile, then run `npm ci`. Apply
@@ -57,10 +55,7 @@ repository so Kayra uses the fleet's pinned package.
 | Fleet validation reports a problem | The named server file or app manifest, then the setting's schema |
 | OpenTofu proposes replacing the machine unexpectedly | The target server's infrastructure plan and imported state |
 | Setup succeeds but the app hostname fails | DNS or local hosts entry, TLS certificate, then the admitted route and service port |
-| Build succeeds but Compose deployment fails | The run's admission and startup output, then the container's health check |
-| Swarm shows healthy tasks with a failed operation | The verified active commit and the failed request's outcome |
+| Build succeeds but the deploy fails | The run's admission and startup output, then the container's health check |
 
 Use [the fleet model](../../concepts/fleet/) to locate configuration and
 [the app contract](../../concepts/app-contract/) to locate workload inputs.
-Follow a managed release through the
-[rollout walkthrough](../managed-rollout/).

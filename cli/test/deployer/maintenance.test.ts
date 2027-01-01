@@ -1,6 +1,6 @@
 import { deepStrictEqual } from "node:assert/strict";
 import { test } from "node:test";
-import { runMaintenance } from "../../src/server/platform/maintenance.ts";
+import { runMaintenance } from "../../src/deployer/runs/maintenance.ts";
 
 const settings = { platformDir: "/platform", gcScript: "/gc", renovateImage: "renovate:pinned", env: {} };
 

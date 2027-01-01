@@ -1,7 +1,7 @@
 import { deepStrictEqual } from "node:assert/strict";
 import { test } from "node:test";
-import { parseCron } from "../../src/server/platform/cron.ts";
-import { tick } from "../../src/server/platform/schedule.ts";
+import { parseCron } from "../../src/deployer/cron.ts";
+import { tick } from "../../src/deployer/schedule.ts";
 
 const cron = (spec: string) => {
   const result = parseCron(spec);

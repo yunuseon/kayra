@@ -3,7 +3,7 @@ import { join } from "node:path";
 import type { Result } from "../lib/result.ts";
 import { parseCron, type Cron } from "./cron.ts";
 import { parseNotify, type Notifier } from "./forges/notify.ts";
-import { notifierFor } from "../server/platform/notify-settings.ts";
+import { notifierFor } from "./forges/notifier.ts";
 import type { Env } from "./runs/run.ts";
 import { typed } from "../lib/typed.ts";
 
@@ -39,7 +39,6 @@ const must = <T>(result: Result<T, string>) => {
   if (!result.ok) throw new Error(result.error);
   return result.value;
 };
-
 
 export const settings = (env: NodeJS.ProcessEnv) => {
   const scripts = env["PLATFORM_SCRIPTS"] ?? "/opt/kayra/scripts/platform";

@@ -1,6 +1,6 @@
 import { deepStrictEqual, rejects, strictEqual } from "node:assert/strict";
 import { test } from "node:test";
-import { composeProjectRunning, composeRuntime, observeComposeProject } from "../../src/server/runtime/compose.ts";
+import { composeProjectRunning, composeRuntime, observeComposeProject } from "../../src/deployer/build/compose.ts";
 
 const request = {
   app: { name: "shop" },

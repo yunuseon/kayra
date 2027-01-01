@@ -33,9 +33,8 @@ before the runtime starts containers with the app's admitted inputs.
   the compose files pass `compose-policy.sh` (an allow-list, memory limits
   required, no host access, no foreign images/networks/volumes, `env_file`
   refused) before `docker compose up`.
-- **Runtime secrets reach admitted workloads.** Compose reads its app's inputs
-  from deployer-only mounts. Managed Swarm materializes the protected generation
-  referenced by the accepted plan. The builder sees public metadata.
+- **Secrets reach admitted workloads only.** Compose reads its app's secrets
+  from a mount only the deployer has; the builder never sees them.
 
 ## Why buildkitd has its own AppArmor profile
 
@@ -69,6 +68,6 @@ The existence check is a plain `GET /v2/<image>/manifests/<tag>`.
   `platform-internal`, and BuildKit `RUN` steps reach it: a hostile Dockerfile
   can overwrite another app's tag. Per-app registry credentials (Zot, a planned change) close it before the first untrusted tenant.
 - **Apps can reach each other.** See [authentication](../authentication/),
-  "Known residual risk".
+  "Application sessions".
 - **Whoever can push an app's deployed branch deploys it.** That is the
   contract — the compose policy is the gate, not a review.

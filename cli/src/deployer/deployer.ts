@@ -1,4 +1,3 @@
-import type { DeploymentHealthPort } from "../contracts/deployment-health.ts";
 import { randomBytes } from "node:crypto";
 import { lstatSync, mkdtempSync, rmSync } from "node:fs";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
@@ -8,26 +7,22 @@ import { field, registered, registrations, type App } from "./app.ts";
 import { appName, appOwner, newRunId, type Owner } from "./brand.ts";
 import { builderResolve } from "./build/client.ts";
 import { json, send } from "../lib/http.ts";
-import { jobRequest, type Why } from "./runs/queue.ts";
-import type { Request } from "../contracts/legacy-work.ts";
-import { describe, empty, enqueue, finish, type Queue } from "../server/deployment/legacy-queue.ts";
+import { describe, empty, enqueue, finish, jobRequest, type Queue, type Request, type Why } from "./runs/queue.ts";
 import { moved, type RunMeta } from "./runs/records.ts";
-import { legacyReleases } from "./runs/release-read.ts";
-import { deliver } from "../server/platform/notify.ts";
-import { schedule } from "../server/platform/schedule.ts";
-import { runMaintenance, type MaintenanceEffects } from "../server/platform/maintenance.ts";
+import { deliver } from "./forges/notify.ts";
+import { schedule } from "./schedule.ts";
+import { runMaintenance, type MaintenanceEffects } from "./runs/maintenance.ts";
 import { tidy } from "./runs/blue-green.ts";
 import { commandExecution, copyEffects, effects, runPage } from "./runs/effects.ts";
 import { deploy, type Effects, type Outcome } from "./runs/run.ts";
-import { toRestore, type Deployed } from "../server/deployment/legacy-restore.ts";
+import { toRestore, type Deployed } from "./runs/restore.ts";
 import { spawnLines } from "./process.ts";
-import { abandonInterruptedRuns, appendLog, meta, prune, runsOf, writeMeta } from "./runs/store.ts";
+import { abandonInterruptedRuns, appendLog, meta, prune, releasesOf, runsOf, writeMeta } from "./runs/store.ts";
 import { runsDir, settings, token, type Settings } from "./settings.ts";
 import { typed } from "../lib/typed.ts";
 import { assess, gather } from "./health.ts";
-import { startWithLifecycle } from "../server/deployment/startup.ts";
-import { acquireComposeAppLease } from "../server/runtime/compose-app-lease.ts";
-import { composeProjectRunning } from "../server/runtime/compose.ts";
+import { acquireComposeAppLease } from "./runs/lease.ts";
+import { composeProjectRunning } from "./build/compose.ts";
 
 /**
  * The deployer: the half that holds the docker socket and the app secrets.
@@ -166,7 +161,7 @@ const poll = async (s: Settings) => {
     registeredApps(s).map(async (app) => {
       const commit = await builderResolve(s.builder, app, app.ref);
       const tried = runsOf(runsDir(s), appOwner(app.name)).flatMap((run) => Object.freeze(run.sha === undefined ? [] : [run.sha]));
-      const lastRelease = legacyReleases(s.platformDir, app.name).releases[0];
+      const lastRelease = releasesOf(s.platformDir, app.name)[0];
       if (commit.ok && moved(commit.value, tried, lastRelease?.sha)) ask(s, deployRequest(app, app.ref, "poll"));
     }),
   );
@@ -184,7 +179,7 @@ const restore = async (s: Settings) => {
   const up = new Map(states);
   toRestore(
     apps.map((app) => {
-      return typed<Deployed>({ app: app.name, live: legacyReleases(s.platformDir, app.name).releases[0]?.sha });
+      return typed<Deployed>({ app: app.name, live: releasesOf(s.platformDir, app.name)[0]?.sha });
     }),
     (app) => up.get(app) ?? true,
   ).forEach(({ app, live }) => {
@@ -230,26 +225,23 @@ const handle =
 const accept = (s: Settings, response: ServerResponse, request: Request) => {
   const result = ask(s, request);
   if (result === "busy" || result === "unavailable") {
-    send(response, result === "busy" ? 409 : 503, "app lifecycle is busy or unavailable; retry the request\n");
+    send(response, result === "busy" ? 409 : 503, "the app is being registered, removed or purged; try again\n");
     return;
   }
   send(response, 202, `${JSON.stringify({ id: request.id, owner: request.owner, state: result })}\n`);
 };
 
-/** POST /push/<app>, from the builder once a webhook proved itself: a deploy of the app's own ref. */
-const health = async (s: Settings, response: ServerResponse, gatherFacts: typeof gather, observations?: DeploymentHealthPort) => {
-  const scanned = registrations(s.platformDir);
-  const apps = scanned.apps.map((app) => {
-    return Object.freeze({ name: app.name, runtime: app.runtime, released: app.runtime === "compose" && legacyReleases(s.platformDir, app.name).hasEntries });
-  });
-  const deployments = observations === undefined ? undefined : await observations.snapshot().then((value) => Object.freeze({ available: true, value }), () => Object.freeze({ available: false, value: undefined }));
-  const assessed = assess({ ...await gatherFacts(apps, runsDir(s)), invalidRegistrations: scanned.invalid, deployments: deployments?.value, deploymentObservationsUnavailable: deployments?.available === false });
+const health = async (s: Settings, response: ServerResponse, gatherFacts: typeof gather) => {
+  const { apps, invalid } = registrations(s.platformDir);
+  const released = apps.map(({ name }) => Object.freeze({ name, released: releasesOf(s.platformDir, name).length > 0 }));
+  const assessed = assess({ ...await gatherFacts(released, runsDir(s)), invalidRegistrations: invalid });
   send(response, assessed.healthy ? 200 : 503, JSON.stringify(assessed), "application/json");
 };
 
-const push = async (s: Settings, request: IncomingMessage, response: ServerResponse, gatherFacts: typeof gather, observations?: DeploymentHealthPort) => {
+/** POST /push/<app>, from the builder once a webhook proved itself: a deploy of the app's own ref. */
+const push = async (s: Settings, request: IncomingMessage, response: ServerResponse, gatherFacts: typeof gather) => {
   if (request.method === "GET" && new URL(request.url ?? "/", "http://deployer").pathname === "/health") {
-    await health(s, response, gatherFacts, observations);
+    await health(s, response, gatherFacts);
     return;
   }
   const name = /^\/push\/([^/]+)$/.exec(new URL(request.url ?? "/", "http://deployer").pathname)?.[1];
@@ -265,31 +257,16 @@ const push = async (s: Settings, request: IncomingMessage, response: ServerRespo
   accept(s, response, deployRequest(app.value, app.value.ref, "push"));
 };
 
-const pushHandler = (s: Settings, gatherFacts: typeof gather, observations?: DeploymentHealthPort) => handle((request, response) => push(s, request, response, gatherFacts, observations));
+const pushHandler = (s: Settings, gatherFacts: typeof gather) => handle((request, response) => push(s, request, response, gatherFacts));
 
-/** The internal push/health HTTP surface, with injectable health observations. */
-export const deployerPushHandler = (env: NodeJS.ProcessEnv, gatherFacts: typeof gather = gather, observations?: DeploymentHealthPort) => pushHandler(settings(env), gatherFacts, observations);
+/** The pushes and health, with what health looks at given by a test. */
+export const deployerPushHandler = (env: NodeJS.ProcessEnv, gatherFacts: typeof gather = gather) => pushHandler(settings(env), gatherFacts);
 
-type RegistrationHandler = (route: string, input: unknown) => Promise<unknown>;
-
-const control = async (
-  s: Settings, request: IncomingMessage, response: ServerResponse,
-  registration?: RegistrationHandler,
-) => {
+const control = async (s: Settings, request: IncomingMessage, response: ServerResponse) => {
   const path = new URL(request.url ?? "/", "http://deployer").pathname;
   const input = await json(request);
   if (request.method !== "POST" || typeof input !== "object" || input === null) {
     send(response, 400, "bad request\n");
-    return;
-  }
-  if (registration !== undefined && (path.startsWith("/registration/") || path.startsWith("/deployment/") || path.startsWith("/platform/"))) {
-    try {
-      const result = await registration(path, input);
-      if (result === undefined) send(response, 400, path.startsWith("/deployment/") ? "bad deployment request\n" : path.startsWith("/platform/") ? "bad platform request\n" : "bad registration request\n");
-      else send(response, 200, JSON.stringify(result), "application/json; charset=utf-8");
-    } catch {
-      send(response, 409, path.startsWith("/deployment/") ? "deployment unavailable; inspect status and retry only the same request identity\n" : path.startsWith("/platform/") ? "platform operation unavailable; inspect the operation before retrying\n" : "registration unavailable; inspect the operation before retrying\n");
-    }
     return;
   }
   if (path === "/deploy") {
@@ -316,34 +293,17 @@ const control = async (
   send(response, 404, "not found\n");
 };
 
-export const deployerControlHandler = (env: NodeJS.ProcessEnv, registration?: RegistrationHandler) => {
-  const s = settings(env);
-  return handle((request, response) => control(s, request, response, registration));
-};
-
 export const serveDeployer = async (env: NodeJS.ProcessEnv) => {
   const s = settings(env);
-  const journal = await startWithLifecycle(join(s.platformDir, "lifecycle"), async () => {
-    const observations = env["KAYRA_REGISTRATION_EVIDENCE_DIR"];
-    const registration = observations === undefined ? undefined
-      : await (await import("./registration-startup.ts")).startRegistrationControl({
-        platformDirectory: s.platformDir, registrationObservations: observations, publicRegistrations: env["KAYRA_PUBLIC_REGISTRATIONS_DIR"],
-        builderUrl: s.builder, swarmAuthority: env["KAYRA_SWARM_AUTHORITY"], migrationPolicy: env["KAYRA_MIGRATION_POLICY"], privateRegistrations: env["KAYRA_PRIVATE_REGISTRATIONS_DIR"], domain: s.domain,
-        managedSwarm: env["KAYRA_MANAGED_ROLLOUTS"] === "true",
-      });
-    if (registration !== undefined) process.once("exit", () => { void registration.close(); });
-    abandonInterruptedRuns(runsDir(s), () => new Date().toISOString());
-    await clearCopies(s);
-    createServer(pushHandler(s, gather, registration === undefined ? undefined : { snapshot: registration.health })).listen(8090);
-    createServer(deployerControlHandler(env, registration?.handle)).listen(8091, "127.0.0.1");
-    schedule(s, {
-      poll: () => { void poll(s); },
-      gc: () => { ask(s, jobRequest(newId(), "gc", false, "schedule")); },
-      renovate: () => { ask(s, jobRequest(newId(), "renovate", false, "schedule")); },
-    });
-    setTimeout(() => { void restore(s); }, restoreAfter);
-    console.log(`deployer: :8090 pushes and health, 127.0.0.1:8091 control; renovate ${s.renovate === undefined ? "off" : "on"}`);
+  abandonInterruptedRuns(runsDir(s), () => new Date().toISOString());
+  await clearCopies(s);
+  createServer(pushHandler(s, gather)).listen(8090);
+  createServer(handle((request, response) => control(s, request, response))).listen(8091, "127.0.0.1");
+  schedule(s, {
+    poll: () => { void poll(s); },
+    gc: () => { ask(s, jobRequest(newId(), "gc", false, "schedule")); },
+    renovate: () => { ask(s, jobRequest(newId(), "renovate", false, "schedule")); },
   });
-  // Keep the lock object reachable until exit; the OS releases it on exit.
-  process.once("exit", () => { void journal.close(); });
+  setTimeout(() => { void restore(s); }, restoreAfter);
+  console.log(`deployer: :8090 pushes and health, 127.0.0.1:8091 control; renovate ${s.renovate === undefined ? "off" : "on"}`);
 };

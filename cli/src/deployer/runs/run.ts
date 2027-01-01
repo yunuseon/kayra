@@ -2,7 +2,7 @@ import { err, ok, type Result } from "../../lib/result.ts";
 import type { App } from "../app.ts";
 import type { Sha } from "../brand.ts";
 import { imagesEnv, parseBundle, type Bundle } from "../build/bundle.ts";
-import type { ComposeRuntime } from "../../server/runtime/compose.ts";
+import type { ComposeRuntime } from "../build/compose.ts";
 import { describeRoutes, readinessUrl, routesOverride, type Route } from "../build/routes.ts";
 import { deployCopies, leaveCopies, type CopyEffects } from "./blue-green.ts";
 import type { Check } from "./records.ts";
@@ -169,6 +169,3 @@ export const deploy = async (app: App, ref: string, site: Site, fx: Effects) => 
   await fx.status(app, sha, "kayra/deploy", "success", "Deployed");
   return typed<Outcome>({ ok: true, sha, urls, checks });
 };
-
-/** Renovate's settings, as the platform's .env holds them; the optional ones only when set. */
-export { renovate } from "../../server/platform/maintenance.ts";

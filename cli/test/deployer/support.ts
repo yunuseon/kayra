@@ -1,8 +1,7 @@
 import type { CopyEffects } from "../../src/deployer/runs/blue-green.ts";
-import { ok as okay } from "../../src/lib/result.ts";
 import type { App } from "../../src/deployer/app.ts";
 import { appName, runId, sha, type AppName, type RunId, type Sha } from "../../src/deployer/brand.ts";
-import type { Result } from "../../src/lib/result.ts";
+import { ok, type Result } from "../../src/lib/result.ts";
 
 export const must = <T>(result: Result<T, string>): T => {
   if (!result.ok) throw new Error(result.error);
@@ -18,7 +17,6 @@ export const shop: App = {
   name: name("shop"),
   repo: "https://github.com/example/shop.git",
   ref: "main",
-  runtime: "compose",
   path: ".",
   hosts: ["www.shop.example.com"],
   secrets: ["DATABASE_PASSWORD"],
@@ -28,7 +26,7 @@ const fine = () => Promise.resolve({ code: 0, stdout: "" });
 
 /** A server no app has copies on. */
 export const noCopies: CopyEffects = {
-  observe: () => Promise.resolve(okay({ live: undefined, routes: undefined, containers: [] })),
+  observe: () => Promise.resolve(ok({ live: undefined, routes: undefined, containers: [] })),
   policy: fine, memory: () => 4 * 1024 ** 3, token: () => "0123abcd", writeCopy: () => Promise.resolve(),
   startShared: fine, startCopy: fine, logs: fine, removeCopy: fine, stop: fine, discard: fine,
   route: () => Promise.resolve(), ask: () => Promise.resolve({ status: 200, copy: "" }),

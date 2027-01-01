@@ -1,5 +1,5 @@
 import { err, flatMap, ok, type Result } from "../../lib/result.ts";
-import type { ComposeRequest } from "../../server/runtime/compose.ts";
+import type { ComposeRequest } from "../build/compose.ts";
 import type { App } from "../app.ts";
 import type { Bundle } from "../build/bundle.ts";
 import { copyFile, copyMemory, copyRoutes, leftOver, other, placements, serviceInCopy, serving, withCandidate, type AppContainer, type BlueGreen, type Color } from "../build/blue-green.ts";

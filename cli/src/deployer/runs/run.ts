@@ -27,6 +27,8 @@ export type Effects = {
   /** The platform's routes file, written into that directory once the app's files are admitted. */
   readonly writeRoutes: (cwd: string, content: string) => Promise<void>;
   readonly record: (app: App, commit: Sha, images: string) => Promise<void>;
+  /** Noted before what runs now is stopped or replaced, so a run that fails from here on, or dies, has said so. */
+  readonly replacing: () => Promise<void>;
   readonly status: (app: App, commit: Sha, context: Context, state: State, description: string) => Promise<void>;
   /** The HTTP status a GET of the URL gets through Traefik, redirects not followed; 0 if nothing answered. */
   readonly probe: (url: string) => Promise<number>;
@@ -115,6 +117,7 @@ const deployBundle = async (app: App, bundle: Bundle, site: Site, fx: Effects) =
   if (bundle.blueGreen !== undefined) return deployCopies(app, bundle.blueGreen, bundle, resolved.value, request, site, fx, record);
   const routes = routesOverride(app.name, site.domain, bundle.routes, resolved.value);
   if (!routes.ok) return routes;
+  await fx.replacing();
   const left = await leaveCopies(app, fx);
   if (!left.ok) return left;
   await fx.writeRoutes(cwd, routes.value);

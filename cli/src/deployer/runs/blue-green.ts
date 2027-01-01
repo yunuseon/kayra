@@ -36,6 +36,7 @@ type World = {
   readonly log: (line: string) => void;
   readonly pause: (ms: number) => Promise<void>;
   readonly writeRoutes: (cwd: string, content: string) => Promise<void>;
+  readonly replacing: () => Promise<void>;
   readonly copies: CopyEffects;
 };
 
@@ -141,7 +142,9 @@ export const deployCopies = async (
 
   const old = serving(live, containers, stable);
   const running = old.filter((container) => container.state === "running").map((container) => container.id);
-  const stopped = spec.overlap || running.length === 0 ? await nothing : await step(fx, "Stopping the live copy first (overlap: false)", () => fx.copies.stop(running));
+  const stopsLive = !spec.overlap && running.length > 0;
+  if (stopsLive) await fx.replacing();
+  const stopped = !stopsLive ? await nothing : await step(fx, "Stopping the live copy first (overlap: false)", () => fx.copies.stop(running));
   if (!stopped.ok) return stopped;
 
   /** The candidate gone, and Traefik's file as it was; `switching` gives Traefik the time to read it first. */

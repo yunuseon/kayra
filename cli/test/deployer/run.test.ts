@@ -53,6 +53,10 @@ const world = (overrides: Partial<Effects> = {}, fail?: string): { readonly fx: 
       note(`record ${sha.slice(0, 1)} ${images.trim()}`);
       return Promise.resolve();
     },
+    replacing: () => {
+      note("replacing");
+      return Promise.resolve();
+    },
     status: (_, __, context, state) => {
       note(`${context} ${state}`);
       return Promise.resolve();
@@ -79,6 +83,7 @@ test("a deploy: build, admission on the resolved config, up, record, readiness, 
     "kayra/deploy pending",
     "config +secrets",
     `policy <${config}`,
+    "replacing",
     "routes web",
     "up +secrets",
     "record a WEB_IMAGE=localhost:5000/shop/web:0123456789ab",
@@ -91,6 +96,12 @@ test("refused by the policy: nothing starts, nothing is recorded", async () => {
   const { fx, did } = world({}, "policy");
   deepStrictEqual(await deploy(shop, "main", site, fx), { ok: false, sha: commit("a"), error: "refused by the compose policy" });
   deepStrictEqual(did.slice(-3), ["config +secrets", `policy <${config}`, "kayra/deploy failure"]);
+});
+
+test("up fails: what ran was being replaced, and that is noted before it starts; no release", async () => {
+  const { fx, did } = world({}, "up");
+  deepStrictEqual(await deploy(shop, "main", site, fx), { ok: false, sha: commit("a"), error: "Up failed (exit 1)" });
+  deepStrictEqual(did.slice(-4), ["replacing", "routes web", "up +secrets", "kayra/deploy failure"]);
 });
 
 test("a failed build never reaches deploy", async () => {

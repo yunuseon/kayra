@@ -326,6 +326,9 @@ the app secrets, and Traefik never routes to it.
   (plus running containers) reference and deletes the rest — by digest, never a
   digest a kept tag shares, and never in an app that has no releases yet.
   `kayra app rollback` offers the same records; a deleted image is rebuilt.
+  The newest is what runs, unless a later run failed after it began to replace
+  it (`replaced` in its `meta.json`; `liveRelease` in `deployer/runs/records.ts`):
+  then nothing is live, and the newest is the last good one.
 - Registry `garbage-collect` only runs with the registry stopped (upstream:
   unsafe while pushing). The GC script stops and restarts it itself.
 - **Every version is pinned exactly** *(checked for images)* — images, base images, `buildctl`, `yq`,

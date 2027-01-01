@@ -173,6 +173,7 @@ const world = ({ live, containers = [], blueGreen = { services: { db: "stable", 
     workdir: () => Promise.resolve("/tmp/run"),
     writeRoutes: () => Promise.resolve(),
     record: () => exit("record").then(() => undefined),
+    replacing: () => exit("replacing").then(() => undefined),
     status: () => Promise.resolve(),
     probe: () => Promise.resolve(200),
     pause: (ms) => ms === 30_000 ? exit("drain").then(() => undefined) : Promise.resolve(),
@@ -229,7 +230,7 @@ test("Traefik does not follow: back to the live copy, no release recorded", asyn
 test("overlap: false stops the live copy first, and leaves it stopped when the release fails", async () => {
   const blueGreen = { services: { db: "stable", worker: "single" }, overlap: false };
   deepStrictEqual((await run({ live: "green", containers: green, blueGreen, memory: 0 })).did, [
-    "blue/green policy", "shared db", "stop g", "start web-blue,cache-blue", "visitors: green, candidate", "visitors: blue", "record", "remove green", "start worker-blue",
+    "blue/green policy", "shared db", "replacing", "stop g", "start web-blue,cache-blue", "visitors: green, candidate", "visitors: blue", "record", "remove green", "start worker-blue",
   ]);
   const failed = await run({ live: "green", containers: green, blueGreen, fail: "start web-blue,cache-blue" });
   assert(failed.error?.includes("the app is down: the release before it was stopped for an overlap: false"));
@@ -244,6 +245,6 @@ test("what an interrupted run left goes before the next copy starts", async () =
 });
 
 test("an app without blue_green again: its copies go, then it starts in place", async () => {
-  deepStrictEqual(await run({ live: "green", containers: green, blueGreen: null }), { ok: true, error: undefined, did: ["visitors: none", "remove green", "up in place", "record"] });
-  deepStrictEqual((await run({ containers: [container("web", "web")], blueGreen: null })).did, ["up in place", "record"]);
+  deepStrictEqual(await run({ live: "green", containers: green, blueGreen: null }), { ok: true, error: undefined, did: ["replacing", "visitors: none", "remove green", "up in place", "record"] });
+  deepStrictEqual((await run({ containers: [container("web", "web")], blueGreen: null })).did, ["replacing", "up in place", "record"]);
 });

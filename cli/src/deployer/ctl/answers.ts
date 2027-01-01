@@ -1,5 +1,5 @@
 import type { AppName } from "../brand.ts";
-import type { Check, Release, RunMeta, RunState } from "../runs/records.ts";
+import { iso, type Check, type Release, type RunMeta, type RunState } from "../runs/records.ts";
 import { typed } from "../../lib/typed.ts";
 
 /**
@@ -22,14 +22,11 @@ export type RunAnswer = {
 
 export type Deployed = { readonly sha: string; readonly time: string };
 
-/** `ctl runs <app> --json`: the newest runs first, and what runs now. */
-export type RunsAnswer = { readonly app: string; readonly live?: Deployed; readonly runs: readonly RunAnswer[] };
+/** `ctl runs <app> --json`: the newest runs first, and what runs now; `lastGood` instead where a failed deploy replaced it. */
+export type RunsAnswer = { readonly app: string; readonly live?: Deployed; readonly lastGood?: Deployed; readonly runs: readonly RunAnswer[] };
 
-/** `ctl rollback <app> --json`: every release, newest first; the first is live. */
+/** `ctl rollback <app> --json`: every release, newest first; the first is live, or none is after a deploy that failed partway. */
 export type ReleasesAnswer = { readonly app: string; readonly releases: readonly (Deployed & { readonly live: boolean })[] };
-
-/** A release record's compact UTC time, 20261018T101500Z, as ISO 8601. */
-const iso = (compact: string) => compact.replace(/^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z$/, "$1-$2-$3T$4:$5:$6Z");
 
 const deployed = (release: Release) => typed<Deployed>({ sha: release.sha, time: iso(release.time) });
 
@@ -47,13 +44,13 @@ export const runAnswer = (run: RunMeta) => typed<RunAnswer>({
   ...(run.checks === undefined ? {} : { checks: run.checks }),
 });
 
-export const runsAnswer = (app: AppName, runs: readonly RunMeta[], live: Release | undefined) => typed<RunsAnswer>({
+export const runsAnswer = (app: AppName, runs: readonly RunMeta[], newest: Release | undefined, live: Release | undefined) => typed<RunsAnswer>({
   app,
-  ...(live === undefined ? {} : { live: deployed(live) }),
+  ...(live !== undefined ? { live: deployed(live) } : newest !== undefined ? { lastGood: deployed(newest) } : {}),
   runs: runs.map(runAnswer),
 });
 
-export const releasesAnswer = (app: AppName, releases: readonly Release[]) => typed<ReleasesAnswer>({
+export const releasesAnswer = (app: AppName, releases: readonly Release[], live: Release | undefined) => typed<ReleasesAnswer>({
   app,
-  releases: releases.map((release, index) => ({ ...deployed(release), live: index === 0 } as const)),
+  releases: releases.map((release) => ({ ...deployed(release), live: release === live } as const)),
 });

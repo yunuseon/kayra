@@ -88,11 +88,62 @@ test("ctl rollback --json lists every release, the live one first and marked; no
 });
 
 test("answers: an app never deployed has no live release; a release's time in ISO 8601", () => {
-  deepStrictEqual(runsAnswer(name("shop"), [], undefined), { app: "shop", runs: [] });
-  deepStrictEqual(releasesAnswer(name("shop"), releases([`20261018T100000Z-${commit("a")}.env`])), {
+  deepStrictEqual(runsAnswer(name("shop"), [], undefined, undefined), { app: "shop", runs: [] });
+  const one = releases([`20261018T100000Z-${commit("a")}.env`]);
+  deepStrictEqual(releasesAnswer(name("shop"), one, one[0]), {
     app: "shop",
     releases: [{ sha: commit("a"), time: "2026-10-18T10:00:00Z", live: true }],
   });
+});
+
+/** An app whose newest run failed while it replaced the release before it. */
+const broken: RunMeta = { ...done, id: must(runId("20261018T110000Z-bad000")), owner: "broken", sha: commit("d"), state: "failure", error: "Up failed (exit 1)", started: "2026-10-18T11:00:00.000Z", replaced: true };
+mkdirSync(join(platform, "releases", "broken"), { recursive: true });
+writeFileSync(join(platform, "releases", "broken", `20261018T100000Z-${commit("a")}.env`), "");
+mkdirSync(join(platform, "runs", "broken", broken.id), { recursive: true });
+writeFileSync(join(platform, "runs", "broken", broken.id, "meta.json"), JSON.stringify(broken));
+
+test("after a deploy that failed partway nothing is live, and the last good release is what rollback offers", () => {
+  const listed = ctl("rollback", "broken", "--json");
+  strictEqual(listed.code, 0);
+  deepStrictEqual(draw({ view: "releases", ...about }, listed.stdout, now).map(flat), [
+    "shop on forge · 1 release",
+    "  none is live: the last deploy failed while replacing it",
+    "",
+    "    COMMIT   DEPLOYED",
+    "    aaaaaaa  2h ago",
+    "",
+    "  → kayra app rollback forge shop aaaaaaa deploys that one again",
+  ]);
+  strictEqual(ctl("rollback", "broken").stdout, `broken's last deploy failed while replacing what ran. Releases:\n  ${commit("a")}  20261018T100000Z\n`);
+  strictEqual(flat(draw({ view: "runs", ...about }, ctl("runs", "broken", "--json").stdout, now)[0] ?? ""), "shop on forge · the last deploy failed partway, last good aaaaaaa");
+});
+
+test("ctl rollback takes the newest release too, as after a failed deploy it is the last good one; a commit never released it refuses", async () => {
+  const id = must(runId("20261018T140000Z-abcdef"));
+  // eslint-disable-next-line functional/prefer-immutable-types -- what the fake control port was asked
+  const asked: { body: string } = { body: "" };
+  const control = createServer((request, response) => {
+    request.setEncoding("utf8").on("data", (chunk: string) => {
+      // eslint-disable-next-line functional/immutable-data -- what the fake control port was asked
+      asked.body += chunk;
+    });
+    request.on("end", () => {
+      mkdirSync(join(platform, "runs", "broken", id), { recursive: true });
+      writeFileSync(join(platform, "runs", "broken", id, "log"), "");
+      writeFileSync(join(platform, "runs", "broken", id, "meta.json"), JSON.stringify({ ...done, id, owner: "broken" }));
+      response.writeHead(202).end(JSON.stringify({ id, owner: "broken", state: "queued" }));
+    });
+  });
+  await new Promise<void>((resolve) => { control.listen(8091, "127.0.0.1", resolve); });
+  try {
+    strictEqual((await ctlLater("rollback", "broken", "aaaaaaa")).code, 0);
+    deepStrictEqual(JSON.parse(asked.body), { app: "broken", ref: commit("a"), why: "rollback" });
+  } finally {
+    control.close();
+  }
+  const never = ctl("rollback", "broken", "ddddddd");
+  deepStrictEqual([never.code, never.stderr], [1, "ddddddd is not a release of broken\n"]);
 });
 
 /** ctl as a child that may take its time, while this process plays the control port. */

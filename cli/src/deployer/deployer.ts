@@ -130,7 +130,7 @@ const start = async (s: Settings, request: Request) => {
     return typed<Outcome>({ ok: false, error: "the deployer failed; see the log" });
   });
   writeMeta(runs, request.owner, {
-    ...begun,
+    ...(meta(runs, request.owner, id) ?? begun),
     ...(outcome.sha === undefined ? {} : { sha: outcome.sha }),
     state: outcome.ok ? "success" : "failure",
     finished: new Date().toISOString(),

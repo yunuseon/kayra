@@ -17,8 +17,12 @@ const since = (time: string, now: number) => ago(milliseconds(now - Date.parse(t
 
 const heading = (view: DeployerAnswer, ...more: readonly Span[]) => typed<Line>([strong(view.app), muted(` on ${view.server}`), ...more]);
 
-const live = (release: Deployed | undefined, now: number) =>
-  typed<readonly Span[]>(release === undefined ? [muted(" · not deployed yet")] : [muted(" · live "), accent(short(release.sha)), muted(` since ${since(release.time, now)}`)]);
+const live = ({ live: release, lastGood }: RunsAnswer, now: number) =>
+  typed<readonly Span[]>(
+    release !== undefined ? [muted(" · live "), accent(short(release.sha)), muted(` since ${since(release.time, now)}`)]
+    : lastGood !== undefined ? [muted(" · "), bad("the last deploy failed partway"), muted(", last good "), accent(short(lastGood.sha))]
+    : [muted(" · not deployed yet")],
+  );
 
 const hint = (command: string, what: string) => pointing("  ", strong(command), muted(` ${what}`));
 
@@ -51,7 +55,7 @@ export const runsView = (view: DeployerAnswer, answer: RunsAnswer, now: number) 
     ...answer.runs.map((run) => Object.freeze([states[run.state], commit(run, answer.live), [run.why], [since(run.started, now)], took(run, now), [muted(run.id)]])),
   ]);
   return typed<readonly Line[]>([
-    heading(view, ...live(answer.live, now)),
+    heading(view, ...live(answer, now)),
     [],
     ...(answer.runs.length === 0
       ? [["  ", muted("no runs yet")]]
@@ -62,6 +66,7 @@ export const runsView = (view: DeployerAnswer, answer: RunsAnswer, now: number) 
 /** `kayra app rollback` without a commit: every release, the live one marked, and how to go back to one. */
 export const releasesView = (view: DeployerAnswer, answer: ReleasesAnswer, now: number) => {
   const earlier = answer.releases.find((release) => !release.live);
+  const none = earlier !== undefined && earlier === answer.releases[0];
   const rows = table([
     [[muted("  COMMIT")], [muted("DEPLOYED")]],
     ...answer.releases.map((release) => typed<readonly Line[]>([
@@ -72,6 +77,7 @@ export const releasesView = (view: DeployerAnswer, answer: ReleasesAnswer, now: 
   ]);
   return typed<readonly Line[]>([
     heading(view, muted(` · ${count(answer.releases.length, "release")}`)),
+    ...(none ? [["  ", bad("none is live: the last deploy failed while replacing it")]] : []),
     [],
     ...rows.map((row) => typed<Line>(["  ", ...row])),
     [],

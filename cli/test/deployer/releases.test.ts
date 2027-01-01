@@ -1,10 +1,11 @@
-import { deepStrictEqual, throws } from "node:assert/strict";
+import { deepStrictEqual, strictEqual, throws } from "node:assert/strict";
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import { liveRelease, releases, type RunMeta } from "../../src/deployer/runs/records.ts";
 import { releasesOf } from "../../src/deployer/runs/store.ts";
-import { commit, name } from "./support.ts";
+import { commit, name, rid } from "./support.ts";
 
 test("an app's releases are read newest first; what is not a release record is passed over", () => {
   const dir = mkdtempSync(join(tmpdir(), "kayra-release-read-"));
@@ -38,4 +39,18 @@ test("a releases directory that cannot be read is an error, not an app without r
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test("the newest release is live, unless a run after it began to replace it and failed", () => {
+  const all = releases([`20261018T100000Z-${commit("a")}.env`, `20261016T080000Z-${commit("b")}.env`]);
+  const run = (started: string, more: Partial<RunMeta>): RunMeta => ({ id: rid, owner: "shop", what: "deploy main", why: "push", state: "failure", started, ...more });
+  const live = (...runs: readonly RunMeta[]) => liveRelease(all, runs)?.sha;
+  strictEqual(live(), commit("a"));
+  strictEqual(live(run("2026-10-18T11:00:00.000Z", {})), commit("a"), "refused before anything was replaced");
+  strictEqual(live(run("2026-10-18T11:00:00.000Z", { replaced: true })), undefined);
+  strictEqual(live(run("2026-10-18T12:00:00.000Z", {}), run("2026-10-18T11:00:00.000Z", { replaced: true })), undefined, "a build that failed later mends nothing");
+  strictEqual(live(run("2026-10-18T09:59:00.000Z", { replaced: true })), commit("a"), "a later release mended it, or the run recorded it and was not ready");
+  strictEqual(live(run("2026-10-18T10:00:00.400Z", { replaced: true })), commit("a"), "a record counts whole seconds");
+  strictEqual(live(run("2026-10-18T11:00:00.000Z", { replaced: true, state: "running" })), commit("a"));
+  strictEqual(liveRelease([], []), undefined);
 });

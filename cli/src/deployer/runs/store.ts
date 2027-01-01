@@ -55,7 +55,7 @@ export const abandonInterruptedRuns = (runs: string, now: () => string) => {
   });
 };
 
-/** An app's releases, newest first: the first is what runs now, the rest are what rollback offers. */
+/** An app's releases, newest first: what rollback offers. */
 export const releasesOf = (platformDir: string, app: AppName) => {
   const dir = join(platformDir, "releases", app);
   return releases(existsSync(dir) ? readdirSync(dir) : []);

@@ -9,7 +9,7 @@ export const releaseName = (at: Date, commit: Sha) =>
 
 export type Release = { readonly sha: Sha; readonly time: string };
 
-/** Newest first, one per commit: the first is what runs now, the rest are what rollback offers. */
+/** Newest first, one per commit: what rollback offers. `liveRelease` says whether the first is what runs now. */
 export const releases = (names: readonly string[]) =>
   Object.freeze(names
     .toSorted()
@@ -51,6 +51,22 @@ export type RunMeta = {
   /** Where the deployed app answers. */
   readonly urls?: readonly string[];
   readonly checks?: readonly Check[];
+  /** It began to replace what ran: if it then failed, the newest release no longer runs as it was. */
+  readonly replaced?: true;
+};
+
+/** A release record's compact UTC time, 20261018T101500Z, as ISO 8601. */
+export const iso = (compact: string) => compact.replace(/^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z$/, "$1-$2-$3T$4:$5:$6Z");
+
+/** Whole seconds, as a release record counts them. */
+const seconds = (time: string) => Math.floor(Date.parse(time) / 1_000);
+
+/** The newest release, unless a run after it began to replace it and failed: then nothing recorded is what runs now. */
+export const liveRelease = (all: readonly Release[], runs: readonly RunMeta[]) => {
+  const [newest] = all;
+  return newest === undefined || runs.some((run) => run.state === "failure" && run.replaced === true && seconds(run.started) > seconds(iso(newest.time)))
+    ? undefined
+    : newest;
 };
 
 const whys = ["push", "poll", "deploy", "rollback", "restore", "schedule", "manual"] as const;
@@ -87,6 +103,7 @@ export const parseMeta = (json: unknown) => {
   const error = field(json, "error");
   const urls = texts(field(json, "urls"));
   const checks = field(json, "checks");
+  const replaced = field(json, "replaced");
   if (!id.ok || typeof owner !== "string" || typeof what !== "string" || typeof started !== "string") return undefined;
   if (!isWhy(why) || !isState(state)) return undefined;
   return typed<RunMeta | undefined>({
@@ -101,6 +118,7 @@ export const parseMeta = (json: unknown) => {
     ...(typeof error === "string" ? { error } : {}),
     ...(urls === undefined ? {} : { urls }),
     ...(Array.isArray(checks) ? { checks: Object.freeze(checks.flatMap(parseCheck)) } : {}),
+    ...(replaced === true ? { replaced } : {}),
   });
 };
 

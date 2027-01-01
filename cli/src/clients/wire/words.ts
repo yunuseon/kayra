@@ -27,6 +27,8 @@ const extra = (call: Invocation) => {
       return call.input.run === undefined ? [] : [call.input.run];
     case "app.check":
       return [call.input.dir];
+    case "init":
+      return [call.input.dir, "--server", call.input.name, "--domain", call.input.domain];
     case "app.init":
       return [call.input.dir, ...(call.input.name === undefined ? [] : ["--name", call.input.name])];
     case "certs":

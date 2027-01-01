@@ -18,6 +18,8 @@ version="$(cd "${work}/fleet" && node "$kayra" --version)"
 expected="$(node -p "require('${here}/package.json').version")"
 [ "$version" = "$expected" ] || { echo "✗ the packed kayra says ${version}, not ${expected}" >&2; exit 1; }
 (cd "${work}/fleet" && node "$kayra" --help >/dev/null)
+node "${work}/fleet/node_modules/@yunuseon/kayra/bin/kayra-fleet-init.js" "{\"root\":\"${work}/new\",\"server\":\"lab\",\"domain\":\"lab.test\"}" >/dev/null
+[ -f "${work}/new/servers/lab/terraform/main.tf" ] || { echo "✗ the packed kayra init wrote no fleet" >&2; exit 1; }
 
 (cd "${work}/fleet" && exec node "$kayra" serve --ui --api --no-open --port 0 > "${work}/ui.out" 2>&1) &
 ui=$!

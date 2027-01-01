@@ -15,6 +15,7 @@ export const reaches = {
   down: { label: "Destroy", icon: "×" },
   adopt: { label: "Adopt", icon: "+" },
   "backup.test": { label: "Test backup", icon: "✓" },
+  init: { label: "Start a fleet", icon: "+" },
   "app.init": { label: "Prepare app repository", icon: "+" },
   "app.check": { label: "Check app repository", icon: "✓" },
   "app.launch": { label: "Launch app", icon: "▶" },

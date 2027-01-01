@@ -12,7 +12,7 @@ import { checkSettings, knownSettings } from "./shape.ts";
 export const findFleetRoot = (from: AbsolutePath) => {
   const upwards = Array.from({ length: from.split(sep).length }, (_, up) => within(from, ...Array.from({ length: up }, () => "..")));
   const found = upwards.find((dir) => existsSync(join(dir, "servers", "defaults.yml")));
-  return found === undefined ? err("no fleet here: no servers/defaults.yml in this directory or above it") : ok(fleetRoot(found));
+  return found === undefined ? err("no fleet here: no servers/defaults.yml in this directory or above it (kayra init starts one)") : ok(fleetRoot(found));
 };
 
 /** Every file of a server, read once: what every command, and validate, works from. */

@@ -16,8 +16,8 @@ import { kayraVersion, milliseconds } from "../src/core/fleet/brand.ts";
 const hetzner = (name: string, apps = "") =>
   server(name, `target: hetzner\ndomain: ${name}.example${apps}`, { inventory: undefined });
 
-// A NAS at home: a hand-written inventory, and a terraform/ holding its backup's storage box.
-const nas = server("nas", "kind: nas\ntarget: home\ndomain: home.example");
+// A storage box at home: a hand-written inventory, and a terraform/ holding its backup's storage box.
+const nas = server("nas", "kind: custom\ntarget: home\ndomain: home.example", { setup: "" });
 const forge = server("forge", "target: home\ndomain: forge.example", {
   hasTerraform: false,
   inventory: "[servers]\nforge ansible_host=192.0.2.3 ansible_port=2222 ansible_user=deploy\n",
@@ -97,7 +97,7 @@ test("status: one table, the probes as they answered; an SSH that refuses is off
     "broken  platform  hetzner  broken.example  state unreadable  –          untrusted cert  –",
     "forge   platform  home     forge.example   192.0.2.3         open 3ms   untrusted cert  0.19.0",
     "fresh   platform  hetzner  fresh.example   not provisioned   –          untrusted cert  –",
-    "nas     nas       home     home.example    192.0.2.9         off                        –",
+    "nas     custom    home     home.example    192.0.2.9         off                        –",
     "shop    platform  hetzner  shop.example    203.0.113.10      open 31ms  200 84ms        –       shop, blog",
     "",
     "  ✗ broken: OpenTofu's state could not be read: tofu init needed",
@@ -121,15 +121,15 @@ test("while the answers come, their cells spin; on a narrow terminal the apps, t
   const { initial } = look(fleet(nas, shop), pin, tofu, asked);
   deepStrictEqual(plain(initial), [
     "SERVER  KIND      TARGET   DOMAIN        ADDRESS          SSH        HTTPS      KAYRA   APPS",
-    "nas     nas       home     home.example  192.0.2.9        *                     *     ",
+    "nas     custom    home     home.example  192.0.2.9        *                     *     ",
     "shop    platform  hetzner  shop.example  *                *          *          *       shop, blog",
   ]);
   deepStrictEqual(plain(initial, false, 94).slice(1), [
-    "nas     nas       home     home.example  192.0.2.9        *                     *     ",
+    "nas     custom    home     home.example  192.0.2.9        *                     *     ",
     "shop    platform  hetzner  shop.example  *                *          *          *       shop,…",
   ]);
   deepStrictEqual(plain(initial, false, 78).slice(1), [
-    "nas     nas       home     home.…  192.0.2.9        *                     *     ",
+    "nas     custom    home     home.…  192.0.2.9        *                     *     ",
     "shop    platform  hetzner  shop.…  *                *          *          *       sho…",
   ]);
 });
@@ -170,13 +170,6 @@ test("status: which kayra set each server up, read over SSH where it is open and
     (await seen(asked)).map((each) => [each.server.name, each.kayra.kind]),
     [["broken", "skipped"], ["forge", "recorded"], ["fresh", "skipped"], ["nas", "skipped"], ["shop", "skipped"]],
   );
-});
-
-test("a NAS records which kayra set it up under nas_root, which its play writes nothing outside of", () => {
-  const box = (vars: string) => server("box", "kind: nas\ntarget: home\ndomain: home.example", { vars });
-  strictEqual(box("nas_root: /volume2\n").versionFile, "/volume2/.kayra/version");
-  strictEqual(box("").versionFile, undefined);
-  strictEqual(forge.versionFile, "/opt/kayra/version");
 });
 
 test("a failed connection, by Node's error code", () => {

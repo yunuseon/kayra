@@ -11,8 +11,9 @@ const shop = "apps: [{name: shop, repo: https://git.example/shop.git}]";
 test("doctor checks the tools the fleet needs, every age key, every app repository and every home server", () => {
   const plan = doctor(
     fleet(
-      server("box", "kind: nas\ntarget: home\ndomain: home.test\nage_key_file: /keys.txt", {
+      server("box", "kind: custom\ntarget: home\ndomain: home.test\nage_key_file: /keys.txt", {
         hasTerraform: false,
+        setup: "",
         secrets: "a: ENC[AES256_GCM,data:AA==,iv:AA==,tag:AA==,type:str]\nsops:\n    age:\n        - recipient: age1se1qexample\n",
       }),
       server("shop-prod", `target: hetzner\ndomain: shop.example\n${shop}`),
@@ -34,7 +35,7 @@ test("doctor checks the tools the fleet needs, every age key, every app reposito
     "check    multipass (shop-test): command -v multipass",
     "check    box's age_key_file is here: test -f /keys.txt",
     "check    git can read https://git.example/shop.git: sh -c 'GIT_TERMINAL_PROMPT=0 git ls-remote \"$1\" HEAD' sh https://git.example/shop.git",
-    "check    box answers over SSH: FLEET_ROOT=/fleet bash /kayra/scripts/local/home-reach.sh box nas",
+    "check    box answers over SSH: FLEET_ROOT=/fleet bash /kayra/scripts/local/home-reach.sh box",
   ]);
 });
 

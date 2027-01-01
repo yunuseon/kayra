@@ -1,3 +1,0 @@
-{"argv":["bash","<kayra>/scripts/local/require-main.sh","edge"],"env":{"FLEET_ROOT":"<fleet>"}}
---- stdout
---- exit 0

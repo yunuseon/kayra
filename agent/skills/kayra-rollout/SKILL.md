@@ -33,7 +33,7 @@ on `main`.
   `tea`), and the rollout order. Read that and follow it.
 - Without an order given: multipass and test servers first, then home
   servers, then real ones (hetzner), the least important first. Platform
-  servers get `kayra deploy`; edge and NAS servers get `kayra setup`.
+  servers get `kayra deploy`; custom ones get `kayra setup`.
 - Read the release notes between the fleet's version and the new one. A
   breaking release says exactly what a fleet must change (settings renamed or
   removed, new secrets): those changes go into the same bump PR.
@@ -67,7 +67,7 @@ then `npm ci`, so `node_modules` is the released version):
 - `kayra deploy <platform server>`, **not** `kayra setup`: a new version may
   change the app role, which only `apps` runs. `deploy` ends with
   `kayra verify` and fails if the server is broken. Read every `✗`.
-- `kayra setup <edge or nas server>`. A NAS's SSH may be on only on demand:
+- `kayra setup <custom server>`. A device's SSH may be on only on demand:
   if it refuses the connection, ask the user to switch it on. Don't retry in
   a loop.
 - One server at a time, in order. Stop at the first failure, find the cause,

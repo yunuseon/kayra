@@ -3,7 +3,6 @@ import type { Server } from "../fleet/model.ts";
 import { closest } from "../../lib/closest.ts";
 import { count } from "../text/plural.ts";
 import { mapping as fields } from "../../lib/yaml.ts";
-import { subdomain } from "../fleet/brand.ts";
 import { uses } from "../fleet/shape.ts";
 import { typed } from "../../lib/typed.ts";
 
@@ -27,8 +26,6 @@ export type Facts = {
   readonly secrets: Secrets;
   /** undefined where secrets.yml is plaintext (a multipass server's). */
   readonly recipients: Recipients | undefined;
-  /** Folders under stacks/. */
-  readonly stackDirs: readonly string[];
   /** apps/<app>.yml (config), parsed. */
   readonly appConfig: Readonly<Record<string, Readonly<Record<string, unknown>>>>;
   /** secrets.yml's app_secrets, by app. */
@@ -60,9 +57,6 @@ const holds = (found: readonly Finding[], text: string) => (found.length === 0 ?
 
 const mapping = (value: unknown) => fields(value) ?? {};
 
-const strings = (value: unknown) =>
-  Array.isArray(value) ? value.filter((each): each is string => typeof each === "string") : typed<readonly string[]>([]);
-
 const secretSettingNames = (kind: ServerKind) =>
   Object.freeze(settings.filter((each) => each.secret && each.kinds.includes(kind)).map((each) => each.name));
 
@@ -81,7 +75,7 @@ const secretsFindings = (facts: Facts) => {
     .map((key) => {
       const meant = closest(key, known);
       return problem(
-        `secrets.yml: '${key}' is no secret of ${/^[aeiou]/.test(facts.server.kind) ? "an" : "a"} ${facts.server.kind} server, and ${facts.setupText === undefined ? "vars.yml does not use it" : "neither vars.yml nor its setup uses it"}`,
+        `secrets.yml: '${key}' is no secret of a ${facts.server.kind} server, and ${facts.setupText === undefined ? "vars.yml does not use it" : "neither vars.yml nor its setup uses it"}`,
         meant === undefined ? `remove it, or use it in ${facts.setupText === undefined ? "vars.yml" : "vars.yml or setup.yml"}` : `did you mean '${meant}'?`,
       );
     });
@@ -113,48 +107,6 @@ const terraformFindings = (facts: Facts) =>
       .filter(([, value]) => !["string", "number", "boolean"].includes(typeof value))
       .map(([key]) => problem(`secrets.yml: terraform.${key} must be a string, number or boolean`)),
   );
-
-/** compose_stacks.stacks and stacks/ name the same stacks. */
-const stackFindings = (facts: Facts) => {
-  const listed = strings(mapping(facts.vars["compose_stacks"])["stacks"]);
-  if (listed.length === 0 && facts.stackDirs.length === 0) return typed<readonly Finding[]>([]);
-  return holds(
-    [
-      ...listed
-        .filter((name) => !facts.stackDirs.includes(name))
-        .map((name) =>
-          problem(`compose_stacks.stacks: '${name}' has no stacks/${name}/compose.yaml`, `add stacks/${name}/compose.yaml, or take '${name}' off the list`),
-        ),
-      ...facts.stackDirs
-        .filter((name) => !listed.includes(name))
-        .map((name) =>
-          problem(`stacks/${name} is not in compose_stacks.stacks, so it never runs`, "list it in compose_stacks.stacks in vars.yml, or remove the folder"),
-        ),
-    ],
-    `stacks: ${count(listed.length, "stack")}, each listed in compose_stacks.stacks and in stacks/`,
-  );
-};
-
-/** edge_routes: subdomains and an upstream host:port. */
-const routeFindings = (facts: Facts) => {
-  const routes: readonly unknown[] = Array.isArray(facts.vars["edge_routes"]) ? facts.vars["edge_routes"] : [];
-  if (routes.length === 0) return typed<readonly Finding[]>([]);
-  return holds(
-    routes.flatMap((route, index) => {
-      const fields = mapping(route);
-      const upstream = fields["upstream"];
-      return Object.freeze([
-        ...strings(fields["subdomains"])
-          .filter((sub) => !subdomain(sub).ok)
-          .map((sub) => problem(`edge_routes[${String(index)}]: '${sub}' is not a subdomain`, "lowercase letters, digits and dashes")),
-        ...(typeof upstream === "string" && /^[^\s:]+:\d+$/.test(upstream)
-          ? []
-          : [problem(`edge_routes[${String(index)}]: upstream must be host:port`, "a host and its port, e.g. 192.168.1.10:8080")]),
-      ]);
-    }),
-    `edge_routes: ${count(routes.length, "route")}, each with subdomains and a host:port upstream`,
-  );
-};
 
 /** The hosts the cloned apps route, and whether every app is cloned. */
 type Routed = { readonly hosts: readonly string[]; readonly complete: boolean };
@@ -229,7 +181,7 @@ const rank: Readonly<Record<Verdict, number>> = { problem: 0, unchecked: 1, pass
 
 /** Everything validate finds for one server: problems first, then what it could not check, then what holds. */
 export const findings = (facts: Facts) =>
-  Object.freeze([...secretsFindings(facts), ...recipientFindings(facts), ...terraformFindings(facts), ...stackFindings(facts), ...routeFindings(facts), ...apexFindings(facts), ...redirectDomainFindings(facts), ...appFindings(facts)].toSorted(
+  Object.freeze([...secretsFindings(facts), ...recipientFindings(facts), ...terraformFindings(facts), ...apexFindings(facts), ...redirectDomainFindings(facts), ...appFindings(facts)].toSorted(
     (a, b) => rank[a.result] - rank[b.result],
   ));
 

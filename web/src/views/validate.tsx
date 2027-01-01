@@ -24,7 +24,7 @@ export const ValidateView = () => {
         kicker="fleet"
         title="validate"
         tag={<Tag word={result === "problem" ? "FAIL" : result === "unchecked" ? "PART" : "OK"} tone={tone(result)} />}
-        sub={`Secrets, apps against their contract, stacks, routes · ${String(count("problem"))} problems · ${String(count("unchecked"))} not checked`}
+        sub={`Secrets, apps against their contract, redirects · ${String(count("problem"))} problems · ${String(count("unchecked"))} not checked`}
       >
         <button type="button" class="button" onClick={() => void loadValidation()}>
           check again<span class="aside">read only</span>

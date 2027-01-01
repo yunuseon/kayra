@@ -69,7 +69,7 @@ const fixture = async (clients: Clients = { ui: true, api: true }) => {
   esac`);
   const labServer = server("lab", "target: multipass\ndomain: lab.test\napps: [{name: shop, repo: https://git.example/shop.git}]", { secrets: "a: b\n" });
   const lab = { ...labServer, secrets: { ...labServer.secrets, file: must(absolutePath(join(dir, "lab-secrets.yml"))) }, backupDir: must(remotePath("/backup")) };
-  const prod = server("prod", "kind: edge\ntarget: hetzner\ndomain: prod.example");
+  const prod = server("prod", "kind: custom\ntarget: hetzner\ndomain: prod.example", { setup: "" });
   const store = server("store", "target: hetzner\ndomain: store.example\napps: [{name: shop, repo: https://git.example/shop.git}]");
   const fleet = { root: fleetRoot(must(absolutePath(dir))), servers: [lab, prod, store] };
   const config = { kayra: kayraRoot(must(absolutePath(engine))), fleet, version: must(kayraVersion("0.0.0-test")), short: (text: string) => text, network: {

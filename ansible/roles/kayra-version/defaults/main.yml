@@ -1,4 +1,4 @@
 ---
 # kayra passes the server's own (kayraDirOf in cli/src/core/fleet/parse.ts):
-# kayra_dir in vars.yml, under nas_root on a NAS. `kayra status` reads it there.
+# kayra_dir in vars.yml. `kayra status` reads it there.
 kayra_dir: /opt/kayra

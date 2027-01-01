@@ -247,7 +247,7 @@ checkout not yet cloned there. A key `app.yml` does not declare is refused.
 | Command | What it does |
 |---|---|
 | `kayra status [--offline] [--json]` | Every server: where it is, whether its SSH answers, which kayra set it up and, on a platform server, its login. See below |
-| `kayra validate [server] [--json]` | The fleet beyond its schemas: secrets, read without their key (unknown keys must be helpers `vars.yml` uses; encrypted to exactly the recipients `.sops.yaml` names), each app's `app.yml` against the fleet's values, `compose_stacks` against `stacks/`, `edge_routes`. Exits 1 on a problem |
+| `kayra validate [server] [--json]` | The fleet beyond its schemas: secrets, read without their key (unknown keys must be helpers `vars.yml` uses; encrypted to exactly the recipients `.sops.yaml` names), each app's `app.yml` against the fleet's values, and that each redirect leads to a host an app serves. Exits 1 on a problem |
 | `kayra doctor` | Check that this machine can run every command on every server: tools (`sops`, and `age-plugin-se` where a key lives in the Secure Enclave), each `age_key_file`, app repositories, home servers' SSH |
 | `kayra certs <domain> [subdomain…]` | mkcert certificates for local development |
 | `kayra version`, `kayra --version` | The version of the kayra that runs: in a fleet, the one it pins. Needs no fleet |
@@ -256,9 +256,9 @@ checkout not yet cloned there. A key `app.yml` does not declare is refused.
 
 ```
 SERVER  KIND      TARGET   DOMAIN                    ADDRESS          SSH        HTTPS      KAYRA          APPS
-alaz    platform  home     alaz.home.example.com     192.168.1.250    open 35ms  200 101ms  1.2.3          wiki
-edge    edge      hetzner  example.com               203.0.113.7      open 34ms             1.2.2 → 1.2.3
-nas     nas       home     example.com               192.168.1.141    off                   –
+atom    platform  home     atom.home.example.com     192.168.1.250    open 35ms  200 101ms  1.2.3          wiki
+gate    custom    hetzner  example.com               203.0.113.7      open 34ms             1.2.2 → 1.2.3
+box     custom    home     example.com               192.168.1.141    off                   –
 ```
 
 - **ADDRESS** is the server's `inventory.ini` where there is one (hand-written
@@ -276,7 +276,7 @@ nas     nas       home     example.com               192.168.1.141    off       
   The system's trust store counts, so a multipass server's mkcert certificate
   is trusted where mkcert installed its root.
 - **KAYRA** is the kayra that last set the server up, as its setup recorded
-  it (`/opt/kayra/version`; on a NAS `<nas_root>/.kayra/version`, on a custom server under its `kayra_dir`), read over
+  it (`/opt/kayra/version`; on a custom server under its `kayra_dir`), read over
   SSH once SSH is open, as the inventory says and never asking (batch mode, no
   host key to confirm). Where it is not the kayra that runs, the fleet's pin,
   the pin follows it: `1.2.2 → 1.2.3` is what `kayra setup` (`kayra deploy` on
@@ -296,10 +296,10 @@ problem, with what to do about it on the line below, `·` not checked (a
 `secrets.yml` that is not YAML, an app not cloned yet). The last line sums it up:
 
 ```
-✗ edge  edge on hetzner
-    ✗ secrets.yml: 'gti_token' is no secret of an edge server, and vars.yml does not use it
+✗ gate  custom on hetzner
+    ✗ secrets.yml: 'gti_token' is no secret of a custom server, and neither vars.yml nor its setup uses it
       → did you mean 'git_token'?
-    ✓ edge_routes: 6 routes, each with subdomains and a host:port upstream
+    ✓ secrets.yml: 4 secrets, each a setting or used by vars.yml or setup.yml
 
 ✗ 3 servers · 1 problem · 1 not checked
 ```
@@ -314,14 +314,14 @@ one only in a release that says so.
 {
   "servers": [
     {
-      "name": "alaz",
+      "name": "atom",
       "kind": "platform",
       "target": "home",
-      "domain": "alaz.home.example.com",
+      "domain": "atom.home.example.com",
       "apps": ["wiki"],
       "machine": { "state": "found", "address": "192.168.1.250", "from": "inventory", "reason": null },
       "ssh": { "port": 22, "state": "open", "ms": 35, "error": null },
-      "https": { "url": "https://auth.alaz.home.example.com/api/health", "state": "answered", "status": 200, "ms": 101, "error": null },
+      "https": { "url": "https://auth.atom.home.example.com/api/health", "state": "answered", "status": 200, "ms": 101, "error": null },
       "kayra": { "pin": "1.2.3", "state": "recorded", "version": "1.2.3", "error": null }
     }
   ]
@@ -342,13 +342,13 @@ one only in a release that says so.
   "unchecked": 1,
   "servers": [
     {
-      "name": "edge",
-      "kind": "edge",
+      "name": "gate",
+      "kind": "custom",
       "target": "hetzner",
       "result": "problem",
       "findings": [
-        { "result": "problem", "text": "secrets.yml: 'gti_token' is no secret of an edge server, and vars.yml does not use it", "hint": "did you mean 'git_token'?" },
-        { "result": "passed", "text": "edge_routes: 6 routes, each with subdomains and a host:port upstream", "hint": null }
+        { "result": "problem", "text": "secrets.yml: 'gti_token' is no secret of a custom server, and neither vars.yml nor its setup uses it", "hint": "did you mean 'git_token'?" },
+        { "result": "passed", "text": "secrets.yml: 4 secrets, each a setting or used by vars.yml or setup.yml", "hint": null }
       ]
     }
   ]

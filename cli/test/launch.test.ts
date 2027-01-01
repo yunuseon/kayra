@@ -31,8 +31,8 @@ test("launch: an app not yet registered needs its repository; a registered one t
 });
 
 test("launch: only on a platform server", () => {
-  const edge = server("edge", "kind: edge\ntarget: multipass\ndomain: example.com\n");
-  deepStrictEqual(launch(engine, root, edge, wanted), { ok: false, error: "'edge' is a edge server: only platform servers run apps." });
+  const gateway = server("gateway", "kind: custom\ntarget: multipass\ndomain: example.com\n", { setup: "" });
+  deepStrictEqual(launch(engine, root, gateway, wanted), { ok: false, error: "'gateway' is a custom server: only platform servers run apps." });
 });
 
 const fixture = () => {

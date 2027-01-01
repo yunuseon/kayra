@@ -62,7 +62,8 @@ const hostPlaybooks = (engine: Engine, server: Server, extra: readonly string[] 
       `server_kind=${server.kind}`,
       "-e",
       `kayra_version=${engine.version}`,
-      ...(server.kayraDir === undefined ? [] : ["-e", `kayra_dir=${server.kayraDir}`]),
+      "-e",
+      `kayra_dir=${server.kayraDir}`,
       ...(server.vars["monitor"] === undefined ? [] : ["-e", monitorEndpoints(engine, server)]),
       ...extra,
     ]),
@@ -75,7 +76,7 @@ export const setup = (engine: Engine, server: Server) =>
       fromMain(engine, server),
       // mkcert where Let's Encrypt cannot reach: test VMs, and home servers without DNS-01.
       ...(server.kind === "platform" && server.target !== "hetzner" && !server.usesAcmeDns
-        ? [certs(engine, server.domain, [appSubdomains(engine, server), ...server.stackHosts])]
+        ? [certs(engine, server.domain, [appSubdomains(engine, server)])]
         : []),
       ...reachable(engine, server),
       collections(engine, {}),

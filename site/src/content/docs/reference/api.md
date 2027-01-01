@@ -737,7 +737,7 @@ Every server: where it is, whether SSH and its login answer.
 
 ### `validate`
 
-Check the fleet beyond its schemas: secrets, apps against their contract, stacks, routes.
+Check the fleet beyond its schemas: secrets, apps against their contract, redirects.
 
 `POST /api/operations/validate`
 
@@ -747,7 +747,7 @@ Check the fleet beyond its schemas: secrets, apps against their contract, stacks
 
 | Status | Response | Content type |
 | --- | --- | --- |
-| `200` | Check the fleet beyond its schemas: secrets, apps against their contract, stacks, routes. | `application/json` |
+| `200` | Check the fleet beyond its schemas: secrets, apps against their contract, redirects. | `application/json` |
 
 ### `doctor`
 

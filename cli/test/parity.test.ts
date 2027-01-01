@@ -33,9 +33,9 @@ test("server action bars offer SSH everywhere, hosts only for multipass, and app
       offered.includes("job"),
     true,
   );
-  const nas = onServer(catalog(), { ...facts, kind: "nas", target: "home", commands: ["setup"] }).map((info) => info.name);
-  strictEqual(nas.includes("ssh") && nas.includes("setup"), true);
-  strictEqual(nas.includes("hosts") || nas.includes("app.deploy") || nas.includes("job"), false);
+  const box = onServer(catalog(), { ...facts, kind: "custom", target: "home", commands: ["setup"] }).map((info) => info.name);
+  strictEqual(box.includes("ssh") && box.includes("setup"), true);
+  strictEqual(box.includes("hosts") || box.includes("app.deploy") || box.includes("job"), false);
 });
 const commandLine = parser(fleet(shop));
 

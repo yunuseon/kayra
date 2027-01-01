@@ -12,8 +12,8 @@ describe("routes", () => {
   test("every page has a URL that parses back to it", () => {
     const routes: readonly Route[] = [
       { page: "fleet" },
-      { page: "server", server: "alaz" },
-      { page: "app", server: "alaz", app: "shop" },
+      { page: "server", server: "atom" },
+      { page: "app", server: "atom", app: "shop" },
       { page: "runs" },
       { page: "run", id: "20261018T201502Z-a1b2c3" },
       { page: "session", id: "20261018T201502Z-a1b2c3" },
@@ -24,7 +24,7 @@ describe("routes", () => {
     });
   });
   test("anything else is missing, never a guess", () => {
-    expect(parse("/servers/alaz/apps")).toEqual({ page: "missing", path: "/servers/alaz/apps" });
+    expect(parse("/servers/atom/apps")).toEqual({ page: "missing", path: "/servers/atom/apps" });
     expect(parse("/servers/%3Cscript%3E")).toEqual({ page: "missing", path: "/servers/%3Cscript%3E" });
   });
 });
@@ -94,15 +94,15 @@ describe("a run, folded", () => {
 
 describe("the palette's matching", () => {
   test("letters in order, the tighter and earlier the better", () => {
-    expect(score("deploy alaz", "dal")).toBeDefined();
-    expect(score("deploy alaz", "zz")).toBeUndefined();
+    expect(score("deploy atom", "dat")).toBeDefined();
+    expect(score("deploy atom", "zz")).toBeUndefined();
     const choices = [
-      { label: "setup alaz", hint: "run" },
-      { label: "deploy alaz", hint: "run" },
-      { label: "alaz", hint: "platform on home" },
+      { label: "setup atom", hint: "run" },
+      { label: "deploy atom", hint: "run" },
+      { label: "atom", hint: "platform on home" },
     ];
-    expect(ranked(choices, "alaz").at(0)?.label).toBe("alaz");
-    expect(ranked(choices, "dep").map((choice) => choice.label)).toEqual(["deploy alaz"]);
+    expect(ranked(choices, "atom").at(0)?.label).toBe("atom");
+    expect(ranked(choices, "dep").map((choice) => choice.label)).toEqual(["deploy atom"]);
     expect(ranked(choices, "")).toEqual(choices);
   });
 });
@@ -110,7 +110,7 @@ describe("the palette's matching", () => {
 describe("status cells", () => {
   const server: Status["servers"][number] = {
     name: "nas",
-    kind: "nas",
+    kind: "custom",
     target: "home",
     domain: "example.com",
     apps: [],
@@ -177,47 +177,47 @@ describe("the overview", () => {
 
   test("a breadcrumb links each step back, the page itself last", () => {
     expect(trail({ page: "fleet" })).toEqual([{ label: "overview" }]);
-    expect(trail({ page: "app", server: "alaz", app: "shop" })).toEqual([
+    expect(trail({ page: "app", server: "atom", app: "shop" })).toEqual([
       { label: "servers", to: { page: "fleet" } },
-      { label: "alaz", to: { page: "server", server: "alaz" } },
+      { label: "atom", to: { page: "server", server: "atom" } },
       { label: "shop" },
     ]);
     expect(trail({ page: "run", id: "20261018T201502Z-a1b2c3" })).toEqual([{ label: "runs", to: { page: "runs" } }, { label: "a1b2c3" }]);
   });
 
   test("a server's strip is its latest runs, oldest first, said in words too", () => {
-    const runs = [run("03", "alaz", "failed"), run("01", "alaz", "passed"), run("02", "edge", "passed"), run("04", "alaz", "running")];
+    const runs = [run("03", "atom", "failed"), run("01", "atom", "passed"), run("02", "edge", "passed"), run("04", "atom", "running")];
     expect(newest(runs).map((each) => each.id)).toEqual(["04", "03", "02", "01"]);
-    expect(strip(runs, "alaz", 2)).toEqual(["failed", "running"]);
-    expect(strip(runs, "alaz", 16)).toEqual(["passed", "failed", "running"]);
-    expect(stripLabel(strip(runs, "alaz", 16))).toBe("Last 3 runs: 1 passed, 1 failed, 1 running");
+    expect(strip(runs, "atom", 2)).toEqual(["failed", "running"]);
+    expect(strip(runs, "atom", 16)).toEqual(["passed", "failed", "running"]);
+    expect(stripLabel(strip(runs, "atom", 16))).toBe("Last 3 runs: 1 passed, 1 failed, 1 running");
     expect(stripLabel([])).toBe("No runs from here yet");
   });
 
   test("the command that records the pin: deploy on a platform, setup elsewhere, none where neither is offered", () => {
-    expect(primary(facts("alaz", "platform", ["deploy", "setup", "plan"]))).toBe("deploy");
-    expect(primary(facts("nas", "nas", ["setup", "plan"]))).toBe("setup");
-    expect(primary(facts("box", "edge", ["plan"]))).toBeUndefined();
+    expect(primary(facts("atom", "platform", ["deploy", "setup", "plan"]))).toBe("deploy");
+    expect(primary(facts("nas", "custom", ["setup", "plan"]))).toBe("setup");
+    expect(primary(facts("box", "custom", ["plan"]))).toBeUndefined();
   });
 
   test("what needs the operator comes worst first, each with what to do about it", () => {
-    const servers = [facts("alaz", "platform", ["deploy", "setup"]), facts("nas", "nas", ["setup"]), facts("edge", "edge", ["setup"])];
+    const servers = [facts("atom", "platform", ["deploy", "setup"]), facts("nas", "custom", ["setup"]), facts("edge", "custom", ["setup"])];
     const seen = [
-      reached("alaz", { kayra: { pin: "0.19.0", state: "recorded", version: "0.18.0", error: null } }),
+      reached("atom", { kayra: { pin: "0.19.0", state: "recorded", version: "0.18.0", error: null } }),
       reached("nas", { ssh: { port: 22, state: "refused", ms: null, error: null } }),
       reached("edge", { ssh: { port: 22, state: "unreachable", ms: null, error: "EHOSTUNREACH" } }),
     ];
-    const runs = [run("01", "alaz", "passed"), run("02", "alaz", "failed"), run("03", "edge", "running")];
+    const runs = [run("01", "atom", "passed"), run("02", "atom", "failed"), run("03", "edge", "running")];
     const notes = attention(servers, seen, runs);
     expect(notes.map((note) => `${note.tone}: ${note.title}`)).toEqual([
       "bad: edge does not answer",
-      "bad: kayra deploy alaz failed",
-      "warn: alaz runs kayra 0.18.0",
+      "bad: kayra deploy atom failed",
+      "warn: atom runs kayra 0.18.0",
       "warn: nas: SSH is off",
       "active: running: kayra deploy edge",
     ]);
     expect(notes[0]?.text).toBe("ssh unreachable");
-    expect(notes[2]?.remedies[0]).toEqual({ kind: "run", label: "deploy alaz", draft: { name: "deploy", input: { server: "alaz" } } });
-    expect(attention(servers, [reached("alaz", {}), reached("nas", {}), reached("edge", {})], [run("01", "alaz", "failed"), run("02", "alaz", "passed")])).toEqual([]);
+    expect(notes[2]?.remedies[0]).toEqual({ kind: "run", label: "deploy atom", draft: { name: "deploy", input: { server: "atom" } } });
+    expect(attention(servers, [reached("atom", {}), reached("nas", {}), reached("edge", {})], [run("01", "atom", "failed"), run("02", "atom", "passed")])).toEqual([]);
   });
 });

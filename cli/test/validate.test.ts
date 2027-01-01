@@ -14,7 +14,7 @@ import { must, server } from "./support.ts";
 const shop = server("shop", "target: multipass\ndomain: shop.test\napps: [{name: shop, repo: https://x.test/s.git}]", {
   secrets: "admin: admin\n",
 });
-const edge = server("edge", "kind: edge\ntarget: multipass\ndomain: a.test", { secrets: "x: y\n" });
+const gateway = server("gateway", "kind: custom\ntarget: multipass\ndomain: a.test", { secrets: "x: y\n", setup: "" });
 
 const facts = (overrides: Partial<Facts>): Facts => ({
   server: shop,
@@ -23,7 +23,6 @@ const facts = (overrides: Partial<Facts>): Facts => ({
   setupText: undefined,
   secrets: { kind: "readable", values: {} },
   recipients: undefined,
-  stackDirs: [],
   appConfig: { shop: { FLAG: "on" } },
   appSecrets: { shop: { kind: "readable", values: { PASSWORD: "x" } } },
   terraform: {},
@@ -56,27 +55,6 @@ test("a secret is a known one, or a helper vars.yml uses", () => {
   deepStrictEqual(problems({ secrets: { kind: "locked", reason: "is not valid YAML", hint: "fix it" } }), [
     "· secrets.yml not checked: is not valid YAML → fix it",
   ]);
-});
-
-test("compose_stacks.stacks and stacks/ name the same stacks", () => {
-  deepStrictEqual(problems({ vars: { compose_stacks: { dir: "/s", stacks: ["web", "gone"] } }, stackDirs: ["web", "forgotten"] }), [
-    "✗ compose_stacks.stacks: 'gone' has no stacks/gone/compose.yaml → add stacks/gone/compose.yaml, or take 'gone' off the list",
-    "✗ stacks/forgotten is not in compose_stacks.stacks, so it never runs → list it in compose_stacks.stacks in vars.yml, or remove the folder",
-  ]);
-  strictEqual(
-    said({ vars: { compose_stacks: { dir: "/s", stacks: ["web"] } }, stackDirs: ["web"] })[1],
-    "✓ stacks: 1 stack, each listed in compose_stacks.stacks and in stacks/",
-  );
-});
-
-test("edge routes name subdomains and an upstream host:port", () => {
-  deepStrictEqual(
-    problems({ server: edge, appConfig: {}, appSecrets: {}, manifests: {}, vars: { edge_routes: [{ subdomains: ["git", "Bad_Name"], upstream: "10.0.0.2" }] } }),
-    [
-      "✗ edge_routes[0]: 'Bad_Name' is not a subdomain → lowercase letters, digits and dashes",
-      "✗ edge_routes[0]: upstream must be host:port → a host and its port, e.g. 192.168.1.10:8080",
-    ],
-  );
 });
 
 test("apex_redirect names a host one of the server's apps routes", () => {
@@ -121,19 +99,19 @@ test("an app's values match what its app.yml asks for; an app without app_secret
 const reports = [
   { server: shop, findings: findings(facts({ appConfig: { shop: {} } })) },
   {
-    server: edge,
-    findings: findings(facts({ server: edge, appConfig: {}, appSecrets: {}, manifests: {}, secrets: { kind: "locked", reason: "locked" } })),
+    server: gateway,
+    findings: findings(facts({ server: gateway, appConfig: {}, appSecrets: {}, manifests: {}, secrets: { kind: "locked", reason: "locked" } })),
   },
 ];
 
 test("validate: each server with its findings and what to do about them, then the summary", () => {
   deepStrictEqual(validateView(reports).map(flat), [
-    "✗ shop  platform on multipass",
+    "✗ shop     platform on multipass",
     "    ✗ apps/shop.yml: no value for FLAG, which app.yml asks for",
     "      → add FLAG: … to servers/shop/apps/shop.yml",
     "    ✓ secrets.yml: 0 secrets, each a setting or used by vars.yml",
     "",
-    "· edge  edge on multipass",
+    "· gateway  custom on multipass",
     "    · secrets.yml not checked: locked",
     "",
     "✗ 2 servers · 1 problem · 1 not checked",
@@ -159,8 +137,8 @@ test("validate --json: the documented shape", () => {
         ],
       },
       {
-        name: "edge",
-        kind: "edge",
+        name: "gateway",
+        kind: "custom",
         target: "multipass",
         result: "unchecked",
         findings: [{ result: "unchecked", text: "secrets.yml not checked: locked", hint: null }],

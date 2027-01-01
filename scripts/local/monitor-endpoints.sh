@@ -8,8 +8,6 @@
 #             deploy.<domain>/health is 200 (monitor_health_tokens.<server>);
 #             with apex_redirect, the bare domain redirects (301); so does
 #             each redirect_domains domain and its www
-#   edge:     every edge_routes name answers, not 5xx
-#   nas:      nothing of its own: its stacks are monitor.extra
 #   custom:   refused: only its own setup.yml knows what it serves, so its
 #             pages are monitor.extra, each with server: <name>
 # plus monitor.extra as given. Every certificate must have 10 days left. Each
@@ -69,11 +67,6 @@ watched() {
             done
             bash "${KAYRA_ROOT}/scripts/local/app-manifests.sh" --routes "$server" | while read -r sub path; do
                 [ -z "$sub" ] || endpoint "${sub}.${domain}${path%/}" "$server" "https://${sub}.${domain}${path}" true false '[STATUS] < 500' "$cert"
-            done
-            ;;
-        edge)
-            yq -r '.edge_routes // [] | .[].subdomains[]' "${dir}/vars.yml" | while IFS= read -r sub; do
-                endpoint "${sub}.${domain}" "$server" "https://${sub}.${domain}/" true false '[STATUS] < 500' "$cert"
             done
             ;;
     esac

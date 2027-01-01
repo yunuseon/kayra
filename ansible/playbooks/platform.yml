@@ -4,8 +4,7 @@
 #
 # Play 1: Bootstrap — base packages, deploy user, Docker installation.
 #         Run once on a fresh server (idempotent, safe to re-run).
-# Play 2: Platform — Traefik, Authelia, the registry, BuildKit, the builder and the deployer via docker compose,
-#         then the server's own stacks and, with restic_backup, their nightly backup.
+# Play 2: Platform — Traefik, Authelia, the registry, BuildKit, the builder and the deployer via docker compose.
 #         Re-run whenever platform config, or certs change.
 #
 # The platform lives in /opt/platform and knows no app by name. Apps live in
@@ -46,12 +45,6 @@
 
   roles:
     - platform
-    # A server's own stacks (servers/<server>/stacks/), where it has any.
-    - role: compose-stacks
-      become: true
-      when: compose_stacks is defined
-    - role: forgejo-config
-      when: forgejo_config is defined
 
   post_tasks:
     - name: Show platform status

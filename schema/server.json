@@ -4,12 +4,10 @@
   "properties": {
     "kind": {
       "default": "platform",
-      "description": "Which playbook: platform (default; Traefik, Authelia, the deployer, apps), edge, nas, or custom (the server's own setup.yml).",
+      "description": "Which playbook: platform (default; Traefik, Authelia, the deployer, apps) or custom (the server's own setup.yml).",
       "type": "string",
       "enum": [
         "platform",
-        "edge",
-        "nas",
         "custom"
       ]
     },

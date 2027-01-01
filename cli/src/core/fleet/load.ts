@@ -30,7 +30,6 @@ const readServer = (root: FleetRoot, roles: string, entry: string) => {
     inventory: textAt(join(dir, "inventory.ini")),
     setup: setup === undefined ? undefined : `${setup}\n${roles}`,
     hasTerraform: existsSync(join(dir, "terraform")),
-    stacks: foldersIn(join(dir, "stacks")).map((stack) => ({ name: stack, compose: textAt(join(dir, "stacks", stack, "compose.yaml")) } as const)),
     appValues: filesIn(join(dir, "apps"), ".yml").map((file) => ({ file, text: textAt(join(dir, "apps", file)) ?? "" } as const)),
   });
   return server.ok ? server : err(`servers/${entry}/server.yml: ${server.error}`);

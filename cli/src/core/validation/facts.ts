@@ -55,7 +55,6 @@ export const gather = (root: FleetRoot, server: Server) => {
     setupText: server.files.setup,
     secrets: secrets.kind === "readable" ? { kind: "readable", values: hostSecretsIn(all) } : secrets,
     recipients: recipientsOf(root, server, server.files.secrets),
-    stackDirs: server.files.stacks,
     appConfig: Object.fromEntries(server.apps.map((app) => [app.name, valuesOf(appText(`${app.name}.yml`))] as const)),
     appSecrets: Object.fromEntries(server.apps.map((app) => [app.name, secrets.kind === "readable" ? typed<Secrets>({ kind: "readable", values: appSecretsIn(all, app.name) }) : secrets] as const)),
     terraform: mapping(all["terraform"]) ?? {},

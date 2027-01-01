@@ -59,7 +59,7 @@ within each item. Queries show their answers in the form.
 
 The plan lists each step with a glyph for its kind: ◆ a guard that stops the
 plan, ◇ a check, ? a confirmation, ❯ a run. **Run** starts it; on a real
-server the button reads **approve · kayra deploy alaz** and stays off until
+server the button reads **approve · kayra deploy shop-prod** and stays off until
 the server's name is typed. Then the run's page shows:
 - a bar with a segment per step, and the time it has taken
 - the steps beside the log, each with its state and time; choosing one shows

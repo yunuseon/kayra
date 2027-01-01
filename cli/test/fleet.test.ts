@@ -19,12 +19,12 @@ test("a server's kind defaults to platform", () => {
 });
 
 test("a server is refused for what would break a command later", () => {
-  strictEqual(refused("kind: castle\ntarget: home\ndomain: a.test"), "kind must be platform, edge, nas, custom, not 'castle'");
+  strictEqual(refused("kind: castle\ntarget: home\ndomain: a.test"), "kind must be platform, custom, not 'castle'");
   strictEqual(refused("target: moon\ndomain: a.test"), "target must be multipass, hetzner, home, not 'moon'");
   strictEqual(refused("target: home"), "domain is required");
   strictEqual(refused("- a list"), "is not a YAML mapping");
   strictEqual(
-    refused("kind: edge\ntarget: hetzner\ndomain: a.test\napps: [{name: shop, repo: https://x.test/s.git}]"),
+    refused("kind: custom\ntarget: hetzner\ndomain: a.test\napps: [{name: shop, repo: https://x.test/s.git}]"),
     "apps run on platform servers only",
   );
   strictEqual(
@@ -86,7 +86,7 @@ test("secrets.yml: SOPS-encrypted or not, opened with age_key_file under ~ or SO
     file: "/fleet/servers/a/secrets.yml", encrypted: false, key: undefined,
   });
   strictEqual(server("a", "target: hetzner\ndomain: a.test").secrets.encrypted, true);
-  strictEqual(server("a", "target: hetzner\ndomain: a.test\nage_key_file: ~/.config/sops/age/umay.txt").secrets.key, join(homedir(), ".config/sops/age/umay.txt"));
+  strictEqual(server("a", "target: hetzner\ndomain: a.test\nage_key_file: ~/.config/sops/age/shop.txt").secrets.key, join(homedir(), ".config/sops/age/shop.txt"));
   strictEqual(refused("target: hetzner\ndomain: a.test\nage_key_file: keys.txt"), "age_key_file 'keys.txt' is not an absolute path");
 });
 
@@ -95,19 +95,6 @@ test("only a home server builds a VM image, and only when vars.yml has a vm", ()
   strictEqual(server("a", home, { vars: "vm:\n  address: 10.0.0.2/24\n  gateway: 10.0.0.1\n  disk: 40G\n" }).buildsVm, true);
   strictEqual(server("a", home).buildsVm, false);
   strictEqual(server("a", "target: hetzner\ndomain: a.test", { vars: "vm:\n  address: 10.0.0.2/24\n  gateway: 10.0.0.1\n  disk: 40G\n" }).buildsVm, false);
-});
-
-test("the hosts a server's stacks route, relative to its domain where they are under it", () => {
-  deepStrictEqual(
-    server("a", "target: home\ndomain: a.test", {
-      stacks: [
-        { name: "forge", compose: "rule=Host(`git.a.test`) || Host(`ci.a.test`)" },
-        { name: "other", compose: "rule=Host(`other.example`)" },
-        { name: "empty", compose: undefined },
-      ],
-    }).stackHosts,
-    ["git", "ci", "other.example"],
-  );
 });
 
 test("DNS-01 is a server whose vars.yml names a provider", () => {
@@ -121,17 +108,14 @@ test("vars.yml holds the kind's settings and nothing else", () => {
   const platform = (vars: string) => refused("target: multipass\ndomain: a.test", { secrets: "admin: admin\n", vars });
   strictEqual(platform("acme_dns: hetzner\nauthelia_policy: one_factor\n"), "accepted");
   strictEqual(platform("acme_dsn: hetzner\n"), "vars.yml: 'acme_dsn' is not a setting — did you mean 'acme_dns'?");
-  strictEqual(platform("edge_routes: []\n"), "vars.yml: 'edge_routes' is not a setting");
+  strictEqual(platform("kayra_dir: /data\n"), "vars.yml: 'kayra_dir' is not a setting");
   strictEqual(platform("git_token: abc\n"), "vars.yml: 'git_token' is a secret — it goes in secrets.yml");
   strictEqual(
     platform("authelia_policy: three_factor\n"),
     'vars.yml: authelia_policy: Invalid option: expected one of "one_factor"|"two_factor"',
   );
   strictEqual(platform("ansible_port: 2222\n"), "accepted");
-  strictEqual(
-    refused("kind: edge\ntarget: multipass\ndomain: a.test", { secrets: "x: y\n", vars: "edge_routes: [{subdomains: [git], upstream: 'h:1'}]\n" }),
-    "accepted",
-  );
+  strictEqual(platform("monitor: {extra: [{name: wiki, url: 'https://wiki.test/'}]}\n"), "accepted");
 });
 
 test("a server's own setup.yml may use settings kayra does not know, and only those", () => {
@@ -152,7 +136,7 @@ test("where kayra records its version on a server", () => {
   const recorded = (kind: string, vars: string) => server("box", `kind: ${kind}\ntarget: home\ndomain: a.test`, { setup: "", vars }).versionFile;
   strictEqual(recorded("custom", ""), "/opt/kayra/version");
   strictEqual(recorded("custom", "kayra_dir: /data/.kayra\n"), "/data/.kayra/version");
-  strictEqual(recorded("nas", "nas_root: /data\n"), "/data/.kayra/version");
+  strictEqual(recorded("platform", ""), "/opt/kayra/version");
 });
 
 test("a file that is not valid YAML is an error, not a crash", () => {

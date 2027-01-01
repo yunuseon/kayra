@@ -1,0 +1,4 @@
+---
+- name: The gateway
+  hosts: servers
+  roles: [common, docker]

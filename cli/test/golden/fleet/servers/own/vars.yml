@@ -1,4 +1,0 @@
----
-kayra_dir: /data/.kayra
-tunnel:
-  address: 10.0.0.1/24

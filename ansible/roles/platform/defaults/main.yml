@@ -38,8 +38,8 @@ notifier_ntfy_token: ""
 # owner/repo of the repos this server's Renovate job keeps up to date
 # (weekly version-bump PRs); the job runs only where the list is not empty.
 # renovate_token is a PAT reaching each of them: Contents, Pull requests and
-# Issues (the dependency dashboard) read & write. On a server whose own
-# Forgejo hosts them, forgejo_config.tokens mints it (and git_token) instead.
+# Issues (the dependency dashboard) read & write. Where the server's own
+# setup.yml mints it, as on one that hosts the forge: tokens_from_setup.
 renovate_repositories: []
 renovate_token: ""
 # When the Renovate job runs, as a five-field cron spec: weekly suits other

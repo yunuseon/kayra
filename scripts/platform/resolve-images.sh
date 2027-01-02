@@ -96,6 +96,11 @@ ensure() {
 
     : "${BUILDKIT_HOST:?BUILDKIT_HOST is required (e.g. tcp://buildkitd:1234)}"
     echo "BUILDING ${image} -> ${push_ref}"
+    # BuildKit keeps one copy of the files it was sent, for every directory of
+    # every app, and is sent only those whose size or time differ from it. So a
+    # directory's files get a time no other's have: checked out in the same
+    # instant, another's of the same path and size would pass for this one's.
+    find "${root}/${context}" -type f -exec touch -d "@$(date +%s.%N)" {} +
     buildctl build \
         --frontend dockerfile.v0 \
         --local context="${root}/${context}" \

@@ -14,7 +14,8 @@ import { schedule } from "./schedule.ts";
 import { runMaintenance, type MaintenanceEffects } from "./runs/maintenance.ts";
 import { tidy } from "./runs/blue-green.ts";
 import { backUpDatabases, restoreDatabases, type DatabaseEffects } from "./runs/databases.ts";
-import { commandExecution, copyEffects, databaseEffects, effects, runPage, siteOf } from "./runs/effects.ts";
+import { checkExpiry, gatherExpiry } from "./runs/expiry.ts";
+import { commandExecution, copyEffects, databaseEffects, effects, expiryWorld, runPage, siteOf } from "./runs/effects.ts";
 import { deploy, type Effects, type Outcome } from "./runs/run.ts";
 import { resume, toRestore, type Deployed } from "./runs/restore.ts";
 import { spawnLines } from "./process.ts";
@@ -30,7 +31,7 @@ import { composeProjectRunning } from "./build/compose.ts";
  * Never routed by Traefik. It queues runs, asks the builder for bundles,
  * admits and starts them, records releases, posts commit statuses, and runs
  * the platform's scheduled jobs (registry GC, Renovate, the dump of the apps'
- * databases, the hourly poll).
+ * databases, the look at what runs out, the hourly poll).
  *
  *   :8090  platform-internal: POST /push/<app> (the builder, after a webhook),
  *          GET /health (the builder, for deploy.<domain>/health)
@@ -43,6 +44,10 @@ const registeredApps = (s: Settings) => registrations(s.platformDir).apps;
 
 const work = async (s: Settings, request: Request, fx: Effects, data: DatabaseEffects, exec: MaintenanceEffects["exec"]) => {
   if (request.work.kind === "job") {
+    if (request.work.job === "expiry") {
+      const items = await gatherExpiry(registeredApps(s), s, expiryWorld);
+      return checkExpiry(items, { server: s.server, notifier: s.notifier, now: Date.now(), log: fx.log }, request.work.dryRun);
+    }
     return request.work.job === "databases"
       ? request.work.dryRun ? { ok: false, error: "the databases job has no dry run" } : backUpDatabases(registeredApps(s), s.platformDir, data)
       : typed<Outcome>(await runMaintenance({ job: request.work.job, dryRun: request.work.dryRun }, s, { token, exec }));
@@ -349,6 +354,7 @@ export const serveDeployer = async (env: NodeJS.ProcessEnv) => {
   schedule(s, {
     poll: () => { void poll(s); },
     gc: () => { ask(s, jobRequest(newId(), "gc", false, "schedule")); },
+    expiry: () => { ask(s, jobRequest(newId(), "expiry", false, "schedule")); },
     databases: () => { ask(s, jobRequest(newId(), "databases", false, "schedule")); },
     renovate: () => { ask(s, jobRequest(newId(), "renovate", false, "schedule")); },
   });

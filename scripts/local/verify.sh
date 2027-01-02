@@ -20,6 +20,7 @@
 #   - every app's containers run, none unhealthy, each the image the live
 #     release was built as; its last run did not fail
 #   - every platform container runs, none unhealthy; no alert is open
+#     but for a token or certificate about to run out, which is noted
 #   - which kayra set it up (/opt/kayra/version): one that is not this kayra
 #     (KAYRA_VERSION, the fleet's pin) is noted, not failed — it still works,
 #     and every server runs the last release until its rollout reaches it
@@ -170,7 +171,10 @@ if [ "$running" = "$pin" ]; then pass "set up by kayra ${pin}, the fleet's pin"
 elif [ -z "$running" ]; then note "set up by a kayra that recorded no version; the fleet pins ${pin} (kayra deploy ${name})"
 else note "set up by kayra ${running}; the fleet pins ${pin} (kayra deploy ${name})"; fi
 
-alerts="$(sed -n 's/^alerts //p' <<< "$facts" | xargs)"
+# A token or certificate about to run out (_expiry.<name>) still works: said, not failed.
+ending="$(sed -n 's/^alerts //p' <<< "$facts" | tr ' ' '\n' | sed -n 's/^_expiry\.//p' | sed 's/\.last$//' | sort -u | xargs)"
+[ -z "$ending" ] || note "about to run out, or refused: ${ending} (kayra app logs ${name} expiry)"
+alerts="$(sed -n 's/^alerts //p' <<< "$facts" | tr ' ' '\n' | sed '/^_expiry\./d' | xargs)"
 [ -z "$alerts" ] && pass "no alert is open" || fail "open alerts: ${alerts}"
 
 bad_platform="$(sed -n 's/^platform //p' <<< "$facts" | awk -F'|' '$2 != "running" || $3 == "unhealthy" || $3 == "starting" {print $1 " " $2 " " $3}')"

@@ -481,6 +481,13 @@ for _ in $(seq 1 12); do
 done
 kayra_cmd app logs "$server" gc | grep -q "Disk: .* free" || die "the registry GC did not run through"
 echo "✓ the registry GC ran"
+kayra_cmd job "$server" expiry >> "$log" 2>&1
+for _ in $(seq 1 12); do
+    kayra_cmd app logs "$server" expiry 2>/dev/null | grep -q "the certificate of www.* runs out on" && break
+    sleep 5
+done
+kayra_cmd app logs "$server" expiry | grep "the certificate of www.* runs out on" || die "the expiry job did not read the app's certificate"
+echo "✓ the expiry job read what runs out"
 kayra_cmd verify "$server" || die "kayra verify after the scenario"
 
 # ── 5a: two directories whose files only differ in content ──────────────────

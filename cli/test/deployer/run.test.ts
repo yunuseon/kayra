@@ -53,6 +53,11 @@ const world = (overrides: Partial<Effects> = {}, fail?: string): { readonly fx: 
       note(`record ${sha.slice(0, 1)} ${images.trim()}`);
       return Promise.resolve();
     },
+    lastRelease: () => undefined,
+    logs: () => {
+      note("logs");
+      return Promise.resolve({ code: 0, stdout: "" });
+    },
     replacing: () => {
       note("replacing");
       return Promise.resolve();
@@ -74,7 +79,7 @@ const world = (overrides: Partial<Effects> = {}, fail?: string): { readonly fx: 
 
 const site = { appsDir: "/opt/apps", policyScript: "/p/compose-policy.sh", blueGreenPolicyScript: "/p/blue-green-policy.sh", domain: "shop.example.com" };
 
-test("a deploy: build, admission on the resolved config, up, record, readiness, statuses", async () => {
+test("a deploy: build, admission on the resolved config, up, readiness, record, statuses", async () => {
   const { fx, did } = world();
   deepStrictEqual(await deploy(shop, "main", site, fx), { ok: true, sha: commit("a"), urls: ["https://www.shop.example.com/"], checks: [{ url: "https://www.shop.example.com/", status: 200, ok: true }] });
   deepStrictEqual(did, [
@@ -86,8 +91,8 @@ test("a deploy: build, admission on the resolved config, up, record, readiness, 
     "replacing",
     "routes web",
     "up +secrets",
-    "record a WEB_IMAGE=localhost:5000/shop/web:0123456789ab",
     "probe https://www.shop.example.com/",
+    "record a WEB_IMAGE=localhost:5000/shop/web:0123456789ab",
     "kayra/deploy success",
   ]);
 });
@@ -101,7 +106,7 @@ test("refused by the policy: nothing starts, nothing is recorded", async () => {
 test("up fails: what ran was being replaced, and that is noted before it starts; no release", async () => {
   const { fx, did } = world({}, "up");
   deepStrictEqual(await deploy(shop, "main", site, fx), { ok: false, sha: commit("a"), error: "Up failed (exit 1)" });
-  deepStrictEqual(did.slice(-4), ["replacing", "routes web", "up +secrets", "kayra/deploy failure"]);
+  deepStrictEqual(did.slice(-5), ["replacing", "routes web", "up +secrets", "logs", "kayra/deploy failure"]);
 });
 
 test("a failed build never reaches deploy", async () => {
@@ -152,7 +157,7 @@ test("without a check path, an app's own 404 counts once Traefik has had time", 
   deepStrictEqual((await deploy(shop, "main", site, fx)).ok, true);
 });
 
-test("a check path must answer 2xx or 3xx; a route that never does fails the run, which still runs and is recorded", async () => {
+test("a check path must answer 2xx or 3xx; a route that never does fails the run, and no release is recorded", async () => {
   const routes = [{ host: "www", service: "web", port: 3000, check: "/healthz" }, { host: "www", path: "/api", service: "web", port: 3000 }];
   const { fx, did } = world({
     prepare: () => Promise.resolve(ok({ ...bundle, routes })),
@@ -162,12 +167,71 @@ test("a check path must answer 2xx or 3xx; a route that never does fails the run
   deepStrictEqual(outcome, {
     ok: false,
     sha: commit("a"),
-    error: "running, but not ready: https://www.shop.example.com/healthz answered 404; https://www.shop.example.com/api answered 503",
+    error: "not ready: https://www.shop.example.com/healthz answered 404; https://www.shop.example.com/api answered 503",
     urls: ["https://www.shop.example.com/"],
     checks: [
       { url: "https://www.shop.example.com/healthz", status: 404, ok: false },
       { url: "https://www.shop.example.com/api", status: 503, ok: false },
     ],
   });
-  deepStrictEqual(did.slice(-2), ["record a WEB_IMAGE=localhost:5000/shop/web:0123456789ab", "kayra/deploy failure"]);
+  deepStrictEqual(did.slice(-2), ["logs", "kayra/deploy failure"]);
+});
+
+/** Two commits: `a` fails as told, `b` is the newest release on record. */
+const withLast = (failsAt: "up" | "ready" | "both", before: Readonly<Record<string, unknown>> = {}) => {
+  const old = { ...bundle, sha: commit("b"), images: [{ variable: "WEB_IMAGE", ref: "localhost:5000/shop/web:bbbbbbbbbbbb" }], ...before };
+  const now = { sha: commit("a") };
+  const isNew = () => now.sha === commit("a");
+  return world({
+    lastRelease: () => commit("b"),
+    prepare: (_, sha) => {
+      // eslint-disable-next-line functional/immutable-data -- the fake world's state
+      now.sha = sha;
+      return Promise.resolve(ok(sha === commit("a") ? bundle : old));
+    },
+    runtime: {
+      config: () => Promise.resolve({ code: 0, stdout: config }),
+      up: () => Promise.resolve({ code: failsAt === "both" || (failsAt === "up" && isNew()) ? 1 : 0, stdout: "" }),
+    },
+    probe: () => Promise.resolve(failsAt === "ready" && isNew() ? 503 : 200),
+  });
+};
+
+test("a release that does not start gives way to the last good one, which is recorded as what runs; the run still failed", async () => {
+  const { fx, did } = withLast("up");
+  deepStrictEqual(await deploy(shop, "main", site, fx), { ok: false, sha: commit("a"), error: "Up failed (exit 1); bbbbbbb, the last good release, runs again" });
+  deepStrictEqual(did.slice(-7), ["routes web", "logs", `policy <${config}`, "replacing", "routes web", "record b WEB_IMAGE=localhost:5000/shop/web:bbbbbbbbbbbb", "kayra/deploy failure"]);
+});
+
+test("a release that starts but does not answer gives way too, and is never recorded", async () => {
+  const { fx, did } = withLast("ready");
+  const outcome = await deploy(shop, "main", site, fx);
+  deepStrictEqual(outcome.error, "not ready: https://www.shop.example.com/ answered 503; bbbbbbb, the last good release, runs again");
+  deepStrictEqual(outcome.checks, [{ url: "https://www.shop.example.com/", status: 503, ok: false }]);
+  deepStrictEqual(did.filter((entry) => entry.startsWith("record")), ["record b WEB_IMAGE=localhost:5000/shop/web:bbbbbbbbbbbb"]);
+});
+
+test("the last good release does not come up either: the run says so, and tries no third", async () => {
+  const { fx, did } = withLast("both");
+  deepStrictEqual((await deploy(shop, "main", site, fx)).error, "Up failed (exit 1); bbbbbbb, the last good release, did not come back: Up failed (exit 1)");
+  deepStrictEqual(did.filter((entry) => entry === "replacing").length, 2);
+});
+
+test("overlap: false on the last good release: it is not started on data the failed one may have changed", async () => {
+  const { fx, did } = withLast("up", { blue_green: { overlap: false, services: {} } });
+  const { error } = await deploy(shop, "main", site, fx);
+  deepStrictEqual(error?.includes("did not come back: it has overlap: false"), true, error);
+  deepStrictEqual(did.filter((entry) => entry === "replacing").length, 1);
+});
+
+test("the release on record is the one that failed (its config changed): nothing else to go back to", async () => {
+  const { fx, did } = world({ lastRelease: () => commit("a") }, "up");
+  deepStrictEqual((await deploy(shop, "main", site, fx)).error, "Up failed (exit 1)");
+  deepStrictEqual(did.filter((entry) => entry === "replacing").length, 1);
+});
+
+test("refused before anything stopped: what runs is left alone", async () => {
+  const { fx, did } = world({ lastRelease: () => commit("b") }, "policy");
+  deepStrictEqual((await deploy(shop, "main", site, fx)).error, "refused by the compose policy");
+  deepStrictEqual(did.includes("replacing"), false);
 });

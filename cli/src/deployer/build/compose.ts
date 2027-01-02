@@ -76,6 +76,8 @@ export const downCopy = (app: ComposeApp, color: Color) => typed<Argv>(["docker"
 
 export const copyLogs = (app: ComposeApp, color: Color) => typed<Argv>(["docker", "compose", "-p", copyProject(app.name, color), "logs", "--no-color", "--tail", "50"]);
 
+export const appLogs = (app: ComposeApp) => typed<Argv>(["docker", "compose", "-p", app.name, "logs", "--no-color", "--tail", "50"]);
+
 export const composeRuntime = (exec: Execute) => typed<ComposeRuntime>({
   config: ({ app, appsDir, bundle, cwd, env }) => exec(config(app, appsDir, bundle), { cwd, env, capture: true }),
   up: ({ app, appsDir, bundle, cwd, env }) => exec(up(app, appsDir, bundle), { cwd, env }),

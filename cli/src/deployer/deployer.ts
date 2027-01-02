@@ -140,7 +140,7 @@ const start = async (s: Settings, request: Request) => {
   });
   await deliver(
     s.notifier,
-    { server: s.server, request, ok: outcome.ok, ...(outcome.sha === undefined ? {} : { sha: outcome.sha }), page: runPage(s, request.owner, id) },
+    { server: s.server, request, ok: outcome.ok, ...(outcome.sha === undefined ? {} : { sha: outcome.sha }), ...(outcome.error === undefined ? {} : { error: outcome.error }), page: runPage(s, request.owner, id) },
     log,
   );
   prune(runs, request.owner, keepRuns);

@@ -17,8 +17,8 @@ reproduces the upgrade path end to end:
    `kayra verify`).
 3. A new commit by webhook; the same commit again must be `CACHED`.
 4. A commit the compose policy refuses: the run fails naming the bind mount,
-   and the old release keeps serving. Then one that never gets healthy: no
-   release is called live, and `kayra app rollback` brings the last good back.
+   and the old release keeps serving. Then one that never gets healthy and
+   one that never answers: each run fails, and the last good release runs again.
 5. `kayra app rollback` to the first release, the registry GC, `kayra verify`.
 
 A change to blue/green deploys (`cli/src/deployer/build/blue-green.ts`,

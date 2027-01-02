@@ -16,6 +16,8 @@ test("decide: a failed push, poll or restore raises, a failed manual deploy does
   strictEqual(raised.alert.key, "shop");
   strictEqual(raised.alert.title, `shop-prod: shop did not deploy at ${commit("a").slice(0, 12)}`);
   assert(raised.alert.body.includes("https://deploy.x/runs/shop/1"));
+  const told = decide({ ...end(deployOf("push"), false), error: "Up failed (exit 1); bbbbbbb, the last good release, runs again" });
+  assert(told.kind === "raise" && told.alert.body.includes("after a push: Up failed (exit 1); bbbbbbb, the last good release, runs again."));
   strictEqual(decide(end(deployOf("poll"), false)).kind, "raise");
   strictEqual(decide(end(deployOf("restore"), false)).kind, "raise");
   strictEqual(decide(end(deployOf("deploy"), false)).kind, "none");

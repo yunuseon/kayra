@@ -177,7 +177,7 @@ What the platform does with it:
 |---|---|---|
 | `kayra apps <server>` | platform `app` role | reads `app.yml` + `servers/<server>/apps/<app>.yml`; fails on missing values or a platform host (the routes' hosts); writes `/opt/apps/<app>/.env` (config), pipes secrets to `bin/app-apply`, writes the registration `/opt/platform/apps/<app>.json` (repo, ref, path, hosts, secret keys); then `bin/app-restore` deploys the live release again if the app runs nothing, or if the registration or `.env` just changed (`--changed`: a new domain or config reaches a running app only by a deploy) |
 | push to the app's ref | builder, then deployer | the forge's webhook (a server with `webhooks: false` serves none; `kayra app hook` sets one up over the forge's REST API) or the poll (`deploy_poll`, hourly by default) queues a run: the ref to a commit, each missing content-addressed image built through buildkitd (`kayra/build`), then that exact commit deployed (`kayra/deploy`) |
-| a run's deploy half | deployer | the bundle from the builder (images + the compose files and routes `app.yml` lists at the commit) checked again, **admitted** with `compose-policy.sh`, the routes written (`routes.yml`), `docker compose up --wait` (every service without a restart policy gets unless-stopped), the release recorded, then every route asked through Traefik (`curl --connect-to …:traefik:443`) until ready — its `check` path 2xx/3xx, else its own path below 500 — or the run fails with what answered |
+| a run's deploy half | deployer | the bundle from the builder (images + the compose files and routes `app.yml` lists at the commit) checked again, **admitted** with `compose-policy.sh`, the routes written (`routes.yml`), `docker compose up --wait` (every service without a restart policy gets unless-stopped), then every route asked through Traefik (`curl --connect-to …:traefik:443`) until ready — its `check` path 2xx/3xx, else its own path below 500 — and the release recorded, or the run fails with what answered and the last good release is deployed again |
 | `kayra app deploy\|rollback <server> <app> [ref]` | deployer, over SSH | the same run for any branch, tag or commit; rollback lists or redeploys release records. The run's id is given when it is asked for (`queued`; replaced while waiting: `superseded`), and `ctl` follows it to its end: log, then outcome, exit 0 only on success |
 | app dropped from `server.yml`, then `kayra apps <server>` | `bin/app-remove` (via `apps-prune.yml`) | registration first (no run starts after it), containers down, secrets, `.env`, runs and release records gone; **volumes kept** — `kayra app purge <server> <app>` deletes them, and only once the app is unregistered; the next registry GC collects its images |
 
@@ -331,6 +331,13 @@ the app secrets, and Traefik never routes to it.
   The newest is what runs, unless a later run failed after it began to replace
   it (`replaced` in its `meta.json`; `liveRelease` in `deployer/runs/records.ts`):
   then nothing is live, and the newest is the last good one.
+- **A release is recorded once it is ready, and one that is not gives way**
+  (`returnToLast` in `deployer/runs/run.ts`): what replaced the one before it
+  and did not come up is followed, in the same run, by the newest release on
+  record, through the whole path again (bundle, admission, up, readiness). The
+  run still fails. Once only, never back to the commit that failed, and never to
+  a release with `overlap: false`, which says its code may not live with newer
+  data.
 - Registry `garbage-collect` only runs with the registry stopped (upstream:
   unsafe while pushing). The GC script stops and restarts it itself.
 - **Every version is pinned exactly** *(checked for images)* — images, base images, `buildctl`, `yq`,

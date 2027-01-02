@@ -2,7 +2,8 @@ import { err, ok, type Result } from "../../lib/result.ts";
 import type { App } from "../app.ts";
 import type { Sha } from "../brand.ts";
 import { imagesEnv, parseBundle, type Bundle } from "../build/bundle.ts";
-import type { ComposeRuntime } from "../build/compose.ts";
+import type { BlueGreen } from "../build/blue-green.ts";
+import type { ComposeRequest, ComposeRuntime } from "../build/compose.ts";
 import { describeRoutes, readinessUrl, routesOverride, type Route } from "../build/routes.ts";
 import { deployCopies, leaveCopies, type CopyEffects } from "./blue-green.ts";
 import type { Check } from "./records.ts";
@@ -27,6 +28,10 @@ export type Effects = {
   /** The platform's routes file, written into that directory once the app's files are admitted. */
   readonly writeRoutes: (cwd: string, content: string) => Promise<void>;
   readonly record: (app: App, commit: Sha, images: string) => Promise<void>;
+  /** The newest release on record: what ran last and was ready. */
+  readonly lastRelease: (app: App) => Sha | undefined;
+  /** The last lines of the app's containers, into the run's log: a failed release's are gone once another replaces it. */
+  readonly logs: (app: App) => Promise<Exit>;
   /** Noted before what runs now is stopped or replaced, so a run that fails from here on, or dies, has said so. */
   readonly replacing: () => Promise<void>;
   readonly status: (app: App, commit: Sha, context: Context, state: State, description: string) => Promise<void>;
@@ -97,6 +102,43 @@ const step = async (fx: Effects, label: string, effect: () => Promise<Exit>) => 
   return exit.code === 0 ? ok<string>(exit.stdout) : err(`${label} failed (exit ${String(exit.code)})`);
 };
 
+/** Why a release did not come up, in full and in the few words a commit status takes; `replaced` once what ran before it was being stopped. */
+type Failure = { readonly why: string; readonly short: string; readonly replaced: boolean; readonly checks: readonly Check[] };
+type Landed = Result<readonly Check[], Failure>;
+
+const unchanged = (why: string) => err<Failure>({ why, short: why, replaced: false, checks: [] });
+
+/** Starts what was admitted in the place of what runs, and records it once it answers: a release on record was ready. */
+const replaceInPlace = async (request: ComposeRequest & { readonly app: App; readonly bundle: Bundle }, routes: string, site: Site, fx: Effects, record: () => Promise<void>) => {
+  const { app, bundle, cwd } = request;
+  const failed = async (why: string, short = why, checks: readonly Check[] = []) => {
+    fx.log("── The last lines of its containers");
+    await fx.logs(app);
+    return typed<Landed>(err({ why, short, replaced: true, checks }));
+  };
+  await fx.replacing();
+  const left = await leaveCopies(app, fx);
+  if (!left.ok) return failed(left.error);
+  await fx.writeRoutes(cwd, routes);
+  const started = await step(fx, "Up", () => fx.runtime.up(request));
+  if (!started.ok) return failed(started.error);
+  const checks = await readiness(bundle.routes, site.domain, fx);
+  const unready = notReady(checks);
+  if (unready !== "") return failed(`not ready: ${unready}`, "Not ready", checks);
+  await record();
+  return typed<Landed>(ok(checks));
+};
+
+/** The next copy beside the live one; it is asked again by its public names once visitors reach it. */
+const replaceByCopy = async (spec: BlueGreen, request: ComposeRequest & { readonly app: App; readonly bundle: Bundle }, resolved: string, site: Site, fx: Effects, record: () => Promise<void>) => {
+  const { app, bundle } = request;
+  const switched = await deployCopies(app, spec, bundle, resolved, request, site, fx, record);
+  if (!switched.ok) return typed<Landed>(unchanged(switched.error));
+  const checks = await readiness(bundle.routes, site.domain, fx);
+  const unready = notReady(checks);
+  return typed<Landed>(unready === "" ? ok(checks) : err({ why: `running, but not ready: ${unready}`, short: "Not ready", replaced: false, checks }));
+};
+
 /**
  * Admission, then up: the compose config of the commit being deployed must
  * pass the policy before anything starts, and what it checked is what runs,
@@ -105,32 +147,47 @@ const step = async (fx: Effects, label: string, effect: () => Promise<Exit>) => 
 const deployBundle = async (app: App, bundle: Bundle, site: Site, fx: Effects) => {
   const images = imagesEnv(bundle);
   const secrets = fx.secrets(app);
-  if (!secrets.ok) return secrets;
+  if (!secrets.ok) return typed<Landed>(unchanged(secrets.error));
   const cwd = await fx.workdir(bundle, images);
   const request = { app, appsDir: site.appsDir, bundle, cwd, env: secrets.value };
   const resolved = await step(fx, "Admission: compose config", () => fx.runtime.config(request));
-  if (!resolved.ok) return resolved;
+  if (!resolved.ok) return typed<Landed>(unchanged(resolved.error));
   const admitted = await step(fx, "Admission: policy", () => fx.policy(app, site.policyScript, site.domain, bundle, cwd, resolved.value));
-  if (!admitted.ok) return err("refused by the compose policy");
+  if (!admitted.ok) return typed<Landed>(unchanged("refused by the compose policy"));
   fx.log(`── Routes: ${describeRoutes(bundle.routes)}`);
   const record = () => fx.record(app, bundle.sha, images);
-  if (bundle.blueGreen !== undefined) return deployCopies(app, bundle.blueGreen, bundle, resolved.value, request, site, fx, record);
+  if (bundle.blueGreen !== undefined) return replaceByCopy(bundle.blueGreen, request, resolved.value, site, fx, record);
   const routes = routesOverride(app.name, site.domain, bundle.routes, resolved.value);
-  if (!routes.ok) return routes;
-  await fx.replacing();
-  const left = await leaveCopies(app, fx);
-  if (!left.ok) return left;
-  await fx.writeRoutes(cwd, routes.value);
-  const started = await step(fx, "Up", () => fx.runtime.up(request));
-  if (!started.ok) return started;
-  await record();
-  return ok<undefined>(undefined);
+  return routes.ok ? replaceInPlace(request, routes.value, site, fx, record) : typed<Landed>(unchanged(routes.error));
+};
+
+const short = (sha: Sha) => sha.slice(0, 7);
+
+/**
+ * After a release that replaced the one before it and did not come up: the
+ * newest release on record, deployed again as `kayra app rollback` would.
+ * Undefined where there is none to go back to. An app whose releases cannot
+ * share their data (`overlap: false`) stays down: the failed one may have
+ * migrated it, and only a person can say whether the old code lives with that.
+ */
+const returnToLast = async (app: App, failed: Sha, site: Site, fx: Effects) => {
+  const last = fx.lastRelease(app);
+  if (last === undefined || last === failed) return undefined;
+  fx.log(`── Returning to ${last}, the last good release`);
+  const raw = await fx.prepare(app, last);
+  const bundle = raw.ok ? parseBundle(app.name, last, raw.value) : raw;
+  const down = (why: string) => `${short(last)}, the last good release, did not come back: ${why}`;
+  if (!bundle.ok) return down(bundle.error);
+  if (bundle.value.blueGreen?.overlap === false) return down("it has overlap: false, so its code may not live with what the failed release did to the data");
+  const landed = await deployBundle(app, bundle.value, site, fx);
+  return landed.ok ? `${short(last)}, the last good release, runs again` : down(landed.error.why);
 };
 
 /**
  * One deploy: the ref to a commit, its images built where missing (kayra/build),
  * then admitted and started (kayra/deploy). Each phase posts its status on the
- * commit; a failed build never reaches deploy.
+ * commit; a failed build never reaches deploy. A release that replaced the one
+ * before it and did not come up gives way to it again; the run still failed.
  */
 export const deploy = async (app: App, ref: string, site: Site, fx: Effects) => {
   fx.log(`Deploying ${app.name} at ${ref}`);
@@ -154,20 +211,16 @@ export const deploy = async (app: App, ref: string, site: Site, fx: Effects) => 
 
   await fx.status(app, sha, "kayra/deploy", "pending", "Deploying");
   const deployed = await deployBundle(app, bundle.value, site, fx);
-  if (!deployed.ok) {
-    fx.log(deployed.error);
-    await fx.status(app, sha, "kayra/deploy", "failure", deployed.error);
-    return typed<Outcome>({ ok: false, sha, error: deployed.error });
-  }
   const urls = appUrls(bundle.value.routes, site.domain);
-  const checks = await readiness(bundle.value.routes, site.domain, fx);
-  const unready = notReady(checks);
-  if (unready !== "") {
-    const error = `running, but not ready: ${unready}`;
-    fx.log(error);
-    await fx.status(app, sha, "kayra/deploy", "failure", "Not ready");
-    return typed<Outcome>({ ok: false, sha, error, urls, checks });
+  if (!deployed.ok) {
+    const { why, short: brief, replaced, checks } = deployed.error;
+    fx.log(why);
+    const then = replaced ? await returnToLast(app, sha, site, fx) : undefined;
+    if (then !== undefined) fx.log(then);
+    await fx.status(app, sha, "kayra/deploy", "failure", brief);
+    return typed<Outcome>({ ok: false, sha, error: then === undefined ? why : `${why}; ${then}`, ...(checks.length === 0 ? {} : { urls, checks }) });
   }
+  const checks = deployed.value;
   fx.log(`Deployed ${sha}`);
   await fx.status(app, sha, "kayra/deploy", "success", "Deployed");
   return typed<Outcome>({ ok: true, sha, urls, checks });

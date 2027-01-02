@@ -17,8 +17,8 @@
 #      does when kayra's contract changes), then a new commit by webhook;
 #      deploying it again builds nothing (CACHED)
 #   4  a commit the compose policy refuses: the run fails, the old one serves
-#      then one the policy admits that never gets healthy: the release before
-#      it is gone, nothing is called live, and kayra app rollback brings it back
+#      then one that never gets healthy, and one that starts but does not
+#      answer its check: each fails, and the release before it runs again
 #   5  kayra app rollback to the first release after the upgrade; the
 #      registry GC; kayra verify
 #   5a two images whose files are alike in path, size and time: each gets its own;
@@ -423,26 +423,32 @@ echo "✓ refused: bind mount /etc -> /host-etc"
 expect_serves v3
 kayra_cmd app rollback "$server" sample | grep -q " live$" || die "a refused commit replaced nothing, yet no release is called live"
 
-step "4a  a release that fails once it has replaced the one before, and the way back"
 v3="$(git -C "$repo" rev-parse HEAD~1)"
+# A release that replaced v3 and did not come up: the run fails, v3 runs again by itself and is the live one.
+expect_return() {
+    local why="$1" shown
+    before="$run"
+    push_hook
+    run="$(await_run "$before")"
+    [ "$(state_of "$run")" = failure ] || die "${why}: the run did not fail: ${run}"
+    expect_serves v3
+    kayra_cmd app rollback "$server" sample | grep -q "${v3:0:7} .* live$" || die "${why}: the release that runs again is not called live"
+    shown="$(kayra_cmd app logs "$server" sample)" || die "${why}: kayra app logs"
+    grep -q "${v3:0:7}, the last good release, runs again" <<< "$shown" || die "${why}: the log does not say what runs now"
+    grep -q "The last lines of its containers" <<< "$shown" || die "${why}: the log does not show the failed containers"
+    echo "✓ ${why}: the run failed, and the last good release runs again"
+}
+
+step "4a  releases that fail once they have replaced the one before"
 yq -i 'del(.services.web.volumes) | .services.web.healthcheck = {"test": ["CMD", "false"], "interval": "1s", "retries": 2}' "${repo}/deploy/compose.yml"
 echo broken > "${repo}/web/index.html"
 commit "never healthy"
-before="$run"
-push_hook
-run="$(await_run "$before")"
-[ "$(state_of "$run")" = failure ] || die "a release that is never healthy deployed: ${run}"
-listed="$(kayra_cmd app rollback "$server" sample)" || die "kayra app rollback lists nothing after a failed release"
-grep -q "none is live" <<< "$listed" || die "a replaced release is still called live: ${listed}"
-grep -q "kayra app rollback ${server} sample ${v3:0:7} " <<< "$listed" || die "the list does not point to the last good release: ${listed}"
-echo "✓ nothing is called live, and the list points to the last good release"
-before="$run"
-kayra_cmd app rollback "$server" sample "${v3:0:7}" >> "$log" 2>&1 || die "kayra app rollback to the last good release"
-run="$(await_run "$before")"
-[ "$(state_of "$run")" = success ] || die "the rollback to the last good release: ${run}"
-expect_serves v3
-kayra_cmd app rollback "$server" sample | grep -q "${v3:0:7} .* live$" || die "the release rolled back to is not called live"
-echo "✓ kayra app rollback brought the last good release back"
+expect_return "never healthy"
+yq -i 'del(.services.web.healthcheck)' "${repo}/deploy/compose.yml"
+yq -i '.routes[0].check = "/missing"' "${repo}/app.yml"
+commit "starts, but never ready"
+expect_return "starts, but never ready"
+yq -i 'del(.routes[0].check)' "${repo}/app.yml"
 
 # ── 5: rollback, GC, verify ─────────────────────────────────────────────────
 step "5  rollback to v2, the registry GC, kayra verify"
@@ -500,7 +506,6 @@ verified="$(kayra_cmd deploy "$server" 2>&1)" || { printf '%s\n' "$verified" >> 
 printf '%s\n' "$verified" >> "$log"
 grep -q "webhooks are off: /hook is not served" <<< "$verified" || die "verify does not see /hook gone"
 echo "✓ webhooks: false serves no /hook, and verify knows it"
-yq -i 'del(.services.web.healthcheck)' "${repo}/deploy/compose.yml"
 echo v4 > "${repo}/web/index.html"
 commit v4
 before="$run"

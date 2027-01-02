@@ -50,6 +50,8 @@ export type RunEnd = {
   readonly request: Request;
   readonly ok: boolean;
   readonly sha?: string;
+  /** Why it failed, and what runs now if the run said so. */
+  readonly error?: string;
   readonly page: string;
 };
 
@@ -76,7 +78,7 @@ export const decide = (end: RunEnd) => {
       alert: {
         key,
         title: `${server}: ${request.work.app} did not deploy${commit}`,
-        body: `${request.work.app}'s ${request.work.ref} failed to build or deploy on ${server}${commit}, after a ${request.work.why}.\n\nThe run: ${end.page}\n\nIt stays open until a deploy of ${request.work.app} on ${server} succeeds.`,
+        body: `${request.work.app}'s ${request.work.ref} failed to build or deploy on ${server}${commit}, after a ${request.work.why}${end.error === undefined ? "." : `: ${end.error}.`}\n\nThe run: ${end.page}\n\nIt stays open until a deploy of ${request.work.app} on ${server} succeeds.`,
       },
     });
   }

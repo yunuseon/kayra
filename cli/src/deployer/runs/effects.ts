@@ -5,14 +5,14 @@ import { all, err, ok } from "../../lib/result.ts";
 import type { App } from "../app.ts";
 import type { Owner, RunId } from "../brand.ts";
 import { builderPrepare, builderResolve } from "../build/client.ts";
-import { appFiles, composeRuntime, copyFile, copyLogs, downCopy, imagesFile, policy, routesFile, upCopy, upShared, type Execute } from "../build/compose.ts";
+import { appFiles, appLogs, composeRuntime, copyFile, copyLogs, downCopy, imagesFile, policy, routesFile, upCopy, upShared, type Execute } from "../build/compose.ts";
 import { candidateHeader, containerFormat, copyHeader, liveCopy, parseAppContainers } from "../build/blue-green.ts";
 import { forge } from "../forges/forge.ts";
 import { forgeRepo } from "../../lib/forge-repo.ts";
 import { spawnLines } from "../process.ts";
 import { copyRoutesPath, mounts, runsDir, token, type Settings } from "../settings.ts";
 import { releaseName } from "./records.ts";
-import { meta, writeMeta } from "./store.ts";
+import { meta, releasesOf, writeMeta } from "./store.ts";
 import type { Answer, CopyEffects, Observed } from "./blue-green.ts";
 import type { Effects, Env } from "./run.ts";
 import { typed } from "../../lib/typed.ts";
@@ -126,6 +126,8 @@ export const effects = (s: Settings, who: Owner, id: RunId, scratch: string, log
     writeFileSync(join(dir, releaseName(new Date(), commit)), images);
     return Promise.resolve();
   },
+  lastRelease: (app) => releasesOf(s.platformDir, app.name)[0]?.sha,
+  logs: (app) => commandExecution(log, leaseFd)(appLogs(app), { cwd: "/", env: {} }),
   replacing: () => {
     const run = meta(runsDir(s), who, id);
     if (run !== undefined) writeMeta(runsDir(s), who, { ...run, replaced: true });

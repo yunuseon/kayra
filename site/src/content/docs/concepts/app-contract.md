@@ -90,10 +90,16 @@ GitHub, GitLab, Forgejo or Gitea (`kayra app launch` runs it too). A server
 may take no webhooks at all (`webhooks: false`); pushes then deploy when its
 `deploy_poll` finds them.
 
-A release replaces the one before it in place, so one that never gets healthy
-leaves the app broken until `kayra app rollback <server> <app>` shows the last
-good release and puts it back. With [blue/green](../blue-green/) the old one
-keeps answering instead.
+A release replaces the one before it in place. When it does not get healthy, or
+its routes do not answer, the run fails and kayra deploys the last good release
+again by itself: the app is down for the few minutes in between, and the run's
+log keeps the last lines of the failed containers. The old code then meets
+whatever the failed release's migrations did to the database, so keep them
+compatible ([below](#databases-and-migrations)). With
+[blue/green](../blue-green/) the old one keeps answering instead.
+
+A release counts as good once it was ready, and only those are offered by
+`kayra app rollback <server> <app>`.
 
 Rollback only reaches releases built from the repository the app is in now: a
 release from before a move to another repository cannot be restored.
@@ -242,8 +248,9 @@ of them report healthy, and fails if one does not within three minutes.
 ## Databases and migrations
 
 Run migrations when the service that owns them starts. Keep
-schema changes compatible with the versions you may restore. A rollback runs
-previous code against the database's current schema.
+schema changes compatible with the versions you may restore. A rollback, and
+the return after a failed release, run previous code against the database's
+current schema.
 
 For example, to replace a field without cutting off rollback:
 

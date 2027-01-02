@@ -1,44 +1,32 @@
 import type { OperationInfo, OperationName, ServerFacts } from "../../cli/src/clients/wire/contract.gen.ts";
 import { typed } from "./typed.ts";
 
+/**
+ * What the browser offers: reading a fleet, and deploying to it. Everything
+ * else is the command line's and the agent tools'. A server without the
+ * platform is brought up to date by setup, so there that is its deploy.
+ */
 export const reaches = {
-  up: { label: "Up", icon: "↑" },
-  provision: { label: "Provision", icon: "+" },
   deploy: { label: "Deploy", icon: "↑" },
   setup: { label: "Setup", icon: "⚙" },
   plan: { label: "Plan", icon: "≡" },
   verify: { label: "Verify", icon: "✓" },
-  apps: { label: "Register apps", icon: "▦" },
-  hosts: { label: "Local hosts", icon: "⌂" },
-  ssh: { label: "SSH terminal", icon: ">_" },
-  "ssh.exec": { label: "SSH command", icon: ">" },
-  down: { label: "Destroy", icon: "×" },
-  adopt: { label: "Adopt", icon: "+" },
-  "backup.test": { label: "Test backup", icon: "✓" },
-  init: { label: "Start a fleet", icon: "+" },
-  "app.init": { label: "Prepare app repository", icon: "+" },
-  "app.check": { label: "Check app repository", icon: "✓" },
-  "app.launch": { label: "Launch app", icon: "▶" },
-  "app.hook": { label: "Hook app repository", icon: "↪" },
-  "app.values": { label: "App configuration requirements", icon: "≡" },
-  "app.config.set": { label: "Set app configuration", icon: "⚙" },
-  "app.secret.import": { label: "Import app secret", icon: "+" },
-  "app.secret.generate": { label: "Generate app secret", icon: "+" },
-  "app.purge": { label: "Purge app data", icon: "×" },
   "app.runs": { label: "App runs", icon: "≡" },
   "app.log": { label: "App log", icon: "≡" },
   "app.deploy": { label: "Deploy app", icon: "↑" },
   "app.releases": { label: "App releases", icon: "≡" },
   "app.rollback": { label: "Roll back app", icon: "↶" },
-  job: { label: "Run job", icon: "▶" },
-  status: { label: "Status", icon: "●" },
   validate: { label: "Validate", icon: "✓" },
   doctor: { label: "Doctor", icon: "✓" },
-  certs: { label: "Local certificates", icon: "◇" },
-  version: { label: "Version", icon: "i" },
-} satisfies Readonly<Record<OperationName, { readonly label: string; readonly icon: string }>>;
+} satisfies Readonly<Partial<Record<OperationName, { readonly label: string; readonly icon: string }>>>;
 
-export type Draft = { readonly name: OperationName; readonly input: Readonly<Record<string, unknown>> };
+export type Offered = keyof typeof reaches;
+export type OfferedInfo = OperationInfo & { readonly name: Offered };
+/** The catalog, as far as the browser offers it. */
+export const offered = (catalog: readonly OperationInfo[]) =>
+  Object.freeze(catalog.filter((info): info is OfferedInfo => Object.hasOwn(reaches, info.name)));
+
+export type Draft = { readonly name: Offered; readonly input: Readonly<Record<string, unknown>> };
 export type Values = Readonly<Record<string, string | boolean>>;
 type Schema = Readonly<Record<string, unknown>>;
 const isObject = (value: unknown): value is Schema => typeof value === "object" && value !== null && !Array.isArray(value);
@@ -69,15 +57,12 @@ export const fields = (schema: Schema) =>
       default: field["default"],
       minLength: typeof field["minLength"] === "number" ? field["minLength"] : undefined,
       pattern: typeof field["pattern"] === "string" ? field["pattern"] : undefined,
-      supported:
-        field["type"] === "string" ||
-        field["type"] === "boolean" ||
-        (field["type"] === "array" && object(field["items"])["type"] === "string"),
+      supported: field["type"] === "string" || field["type"] === "boolean",
     } as const;
   }));
 
 const editValue = (value: unknown) =>
-  typeof value === "boolean" ? value : typeof value === "string" ? value : Array.isArray(value) ? strings(value).join("\n") : typed<string | boolean>("");
+  typeof value === "boolean" || typeof value === "string" ? value : typed<string | boolean>("");
 export const defaults = (schema: Schema, seed: Schema) =>
   Object.freeze(Object.fromEntries(fields(schema).map((field) => [field.name, editValue(seed[field.name] ?? field.default)] as const)));
 
@@ -87,17 +72,15 @@ export const inputOf = (schema: Schema, values: Values) =>
       const value = values[field.name];
       if (field.type === "boolean") return typed<readonly (readonly [string, unknown])[]>([[field.name, value === true]]);
       if (typeof value !== "string" || value === "") return typed<readonly (readonly [string, unknown])[]>([]);
-      return typed<readonly (readonly [string, unknown])[]>([[field.name, field.type === "array" ? value.split(/\r?\n/) : value]]);
+      return typed<readonly (readonly [string, unknown])[]>([[field.name, value]]);
     }),
   ));
 
 export const onServer = (catalog: readonly OperationInfo[], server: ServerFacts) =>
-  Object.freeze(catalog.filter(
+  Object.freeze(offered(catalog).filter(
     (operation) =>
       (operation.scope === "app" && server.kind === "platform") ||
       (operation.scope === "server" &&
-        (server.commands.some((name) => name === operation.name) ||
-          operation.name === "ssh" ||
-          operation.name === "ssh.exec" ||
-          (operation.name === "hosts" && server.target === "multipass"))),
+        server.commands.some((name) => name === operation.name) &&
+        !(operation.name === "setup" && server.kind === "platform")),
   ));

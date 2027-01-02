@@ -9,17 +9,17 @@ const body = (value: unknown): unknown => {
   return JSON.parse(value);
 };
 
-test("previews and launches preserve run options, confirmation and session identity", async () => {
+test("previews and launches preserve run options, confirmation and the run's id", async () => {
   const fetcher = vi
     .fn<typeof fetch>()
     .mockResolvedValueOnce(new Response("{}"))
-    .mockResolvedValueOnce(new Response('{"session":"s1"}', { status: 201 }));
+    .mockResolvedValueOnce(new Response('{"run":"r1"}', { status: 201 }));
   vi.stubGlobal("fetch", fetcher);
-  const draft = { name: "ssh", input: { server: "prod" } } as const;
+  const draft = { name: "deploy", input: { server: "prod" } } as const;
   await preview(draft, { verbose: true, dryRun: true });
-  expect(fetcher.mock.calls[0]?.[0]).toBe("/api/operations/ssh/preview");
+  expect(fetcher.mock.calls[0]?.[0]).toBe("/api/operations/deploy/preview");
   expect(body(fetcher.mock.calls[0]?.[1]?.body)).toEqual({ input: { server: "prod" }, options: { verbose: true, dryRun: true } });
-  expect(await start(draft, {}, "prod")).toEqual({ ok: true, value: { session: "s1" } });
+  expect(await start(draft, {}, "prod")).toEqual({ ok: true, value: { run: "r1" } });
   expect(body(fetcher.mock.calls[1]?.[1]?.body)).toEqual({ input: { server: "prod" }, options: {}, confirm: "prod" });
 });
 

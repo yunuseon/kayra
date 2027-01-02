@@ -17,7 +17,6 @@ import { RunView } from "./views/run.tsx";
 import { RunsView } from "./views/runs.tsx";
 import { ServerView } from "./views/server.tsx";
 import { ValidateView } from "./views/validate.tsx";
-import { SessionView } from "./views/session.tsx";
 
 const Page = () => {
   const current = route.value;
@@ -32,8 +31,6 @@ const Page = () => {
       return <RunsView />;
     case "run":
       return <RunView key={current.id} id={current.id} />;
-    case "session":
-      return <SessionView key={current.id} id={current.id} />;
     case "validate":
       return <ValidateView />;
     case "missing":

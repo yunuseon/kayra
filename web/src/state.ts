@@ -54,11 +54,11 @@ export const loadValidation = async () => {
   validation.value = answer.ok ? { state: "ready", value: answer.value } : { state: "failed", failure: answer.failure };
 };
 
-/** Every run recorded here; a failed read keeps what was there, so the journal does not flicker. */
+/** Every run recorded here but a program's SSH sessions, which have no page; a failed read keeps what was there, so the journal does not flicker. */
 export const recorded = signal<Loaded<readonly RunSummary[]>>({ state: "loading" });
 const loadRuns = async () => {
   const answer = await runs();
-  if (answer.ok) recorded.value = { state: "ready", value: answer.value };
+  if (answer.ok) recorded.value = { state: "ready", value: answer.value.filter((run) => !run.session) };
   else if (recorded.value.state !== "ready") recorded.value = { state: "failed", failure: answer.failure };
 };
 

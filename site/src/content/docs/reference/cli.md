@@ -10,8 +10,8 @@ confirmation, with its environment — and runs nothing. On a terminal each step
 is numbered under its title, paths named by their root (`<kayra>`, `<fleet>`,
 `~`); piped, it prints one plain, copyable line per step.
 
-The same commands, with each step live in the browser: `kayra serve`, the
-[web interface](../web-ui/). Programs on the same machine can use the
+The fleet's status and its deploys, each step live, in the browser:
+`kayra serve`, the [web interface](../web-ui/). Programs on the same machine can use the
 [local API](../api/) with `kayra serve --api`.
 
 Every command also takes `-v`/`--verbose`: its playbooks print Ansible's own
@@ -83,7 +83,7 @@ events and terminal sessions.
 Commands share the same plans and guards across clients. Sudo questions use
 hidden terminal input on the CLI, password fields in the browser,
 and secret question events in the API. Interactive `kayra ssh` inherits the
-terminal; the browser/API use a terminal session.
+terminal; the API uses a terminal session.
 
 From 0.17.0, replace `kayra ui` with `kayra serve`; there is no alias. See the
 [0.17.0 upgrade notes](../upgrading-0-17/).

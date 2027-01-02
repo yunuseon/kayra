@@ -105,6 +105,8 @@ test("git_token is asked of each forge the apps live on, Renovate's tokens only 
   assert(certificates !== undefined);
   const found = find(certificates, now);
   assert(found.kind === "due" && !found.last && found.entries[0]?.what === "the certificate of www.shop.test");
+  const monitored = await gatherExpiry([], { domain: "shop.test", server: "shop-prod", renovate: undefined, env: { PLATFORM_MONITOR: "true" } }, world);
+  deepStrictEqual(monitored.at(-1)?.entries.map(({ what }) => what), ["auth", "deploy", "traefik", "status"].map((host) => `the certificate of ${host}.shop.test`));
   const without = await gatherExpiry([], { domain: "shop.test", server: "shop-prod", renovate: undefined, env }, world);
   deepStrictEqual(without.map(({ entries }) => entries.length), [0, 0, 0, 3]);
 });

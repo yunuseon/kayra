@@ -103,8 +103,8 @@ type Issuer = { readonly kind: Kind; readonly origin: string };
 const kinds: Readonly<Record<string, Kind>> = { github: "github", gitlab: "gitlab", forgejo: "forgejo", gitea: "forgejo" };
 const origins: Readonly<Record<string, string>> = { github: "https://github.com", gitlab: "https://gitlab.com" };
 
-/** The platform's hosts that hold a certificate of their own on every platform server (hosts.conf, without the monitor's). */
-const platformHosts = ["auth", "deploy", "traefik"] as const;
+/** The platform's hosts, each with a certificate of its own (hosts.conf): `status` only where the server runs a monitor. */
+const platformHosts = (env: Env) => typed<readonly string[]>(["auth", "deploy", "traefik", ...(env["PLATFORM_MONITOR"] === "true" ? ["status"] : [])]);
 
 /** Everything that can run out here. A token that is not set, or nothing uses, has no entry, which resolves its alerts. */
 export const gatherExpiry = async (apps: readonly App[], s: ExpirySettings, world: ExpiryWorld) => {
@@ -117,7 +117,7 @@ export const gatherExpiry = async (apps: readonly App[], s: ExpirySettings, worl
   const platform = s.env["RENOVATE_PLATFORM"] ?? "github";
   const endpoint = (s.env["RENOVATE_ENDPOINT"] ?? "").replace(/(\/api\/v\d+)?\/*$/, "");
   const renovates = s.renovate !== undefined;
-  const hosts = [...platformHosts.map((host) => `${host}.${s.domain}`), ...new Set(apps.flatMap((app) => app.hosts))];
+  const hosts = [...platformHosts(s.env).map((host) => `${host}.${s.domain}`), ...new Set(apps.flatMap((app) => app.hosts))];
   return typed<readonly Item[]>([
     { name: "git_token", warnDays: tokenDays, renew: `The platform clones the apps and posts commit statuses with it. ${renewed("git_token")}`, entries: await issued("git_token", world.token("GIT_TOKEN"), forges) },
     {

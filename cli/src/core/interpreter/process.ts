@@ -29,6 +29,9 @@ export type Stdin =
 
 type Wiring = { readonly stdout: "show" | "capture" | "discard"; readonly stderr: "show" | "capture"; readonly stdin?: Stdin };
 
+/** What a signal meets when the program has just ended: no such process, or on macOS, until Node collects it, EPERM. */
+const gone: ReadonlySet<unknown> = new Set(["ESRCH", "EPERM"]);
+
 export const spawned = async (argv: Argv, streams: Wiring, env: Env = {}, plumbing: Plumbing = terminal) => {
   const [program, ...args] = argv;
   const { output, signal } = plumbing;
@@ -69,7 +72,7 @@ export const spawned = async (argv: Argv, streams: Wiring, env: Env = {}, plumbi
       if (output === undefined) child.kill(withSignal);
       else process.kill(-child.pid, withSignal);
     } catch (error) {
-      if (!(error instanceof Error && "code" in error && error.code === "ESRCH")) throw error;
+      if (!(error instanceof Error && "code" in error && gone.has(error.code))) throw error;
     }
   };
   // eslint-disable-next-line functional/prefer-immutable-types -- the escalation belongs to this child, cleared when it exits

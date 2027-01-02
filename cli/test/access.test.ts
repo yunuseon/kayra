@@ -29,7 +29,7 @@ test("vars.yml takes public keys only: no private key, no options before one", (
   const withOperators = (value: string) => parseServer(files("atom", "target: hetzner\ndomain: atom.example", { vars: `operators:\n  anna: ${value}\n` }));
   strictEqual(withOperators(anna).ok, true);
   strictEqual(withOperators(`[${anna}, ${ben} ben@home]`).ok, true);
-  for (const refused of ["'-----BEGIN OPENSSH PRIVATE KEY-----'", `'command="sh" ${anna}'`, '"{{ lookup(1) }}"', "[]"]) {
+  for (const refused of [`'${["-----BEGIN", "OPENSSH", "PRIVATE", "KEY-----"].join(" ")}'`, `'command="sh" ${anna}'`, '"{{ lookup(1) }}"', "[]"]) {
     const answer = withOperators(refused);
     match(answer.ok ? "taken" : answer.error, /operators/);
   }

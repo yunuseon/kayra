@@ -266,6 +266,22 @@ export const parser = (fleet: Fleet) => {
                         ),
                       },
                     ),
+                    command(
+                      "restore",
+                      object({
+                        name: constant("app restore"),
+                        server,
+                        app,
+                        more: optional(argument(string({ metavar: "SNAPSHOT" }), { description: message`A backup's id, or latest.` })),
+                      }),
+                      {
+                        brief: message`The backups of the app's databases, or put them back to one.`,
+                        footer: footer(
+                          ["kayra app restore shop-prod shop", "the backups there are"],
+                          ["kayra app restore shop-prod shop 4f9a1c02", "its databases as that one holds them"],
+                        ),
+                      },
+                    ),
                   ),
                 ),
               ),
@@ -276,7 +292,7 @@ export const parser = (fleet: Fleet) => {
               object({
                 name: constant("job"),
                 server,
-                job: argument(choice(["gc", "renovate"] as const, { metavar: "JOB", suggest: "nearest" }), {
+                job: argument(choice(["gc", "renovate", "databases"] as const, { metavar: "JOB", suggest: "nearest" }), {
                   description: message`Which job`,
                 }),
                 noPrs: option("--no-prs", { description: message`Renovate: log what would change, open no PRs.` }),

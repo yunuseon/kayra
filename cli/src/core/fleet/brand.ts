@@ -15,6 +15,7 @@ export const appNameSchema = pattern(names.app).transform(branded<"AppName">());
 export const subdomainSchema = pattern(names.subdomain).transform(branded<"Subdomain">());
 export const routePathSchema = pattern(names.routePath).transform(branded<"RoutePath">());
 export const serviceNameSchema = pattern(names.serviceName).transform(branded<"ServiceName">());
+export const databaseNameSchema = pattern(names.database).transform(branded<"DatabaseName">());
 export const periodSchema = pattern(names.period).transform(branded<"Period">());
 export const domainSchema = pattern({ pattern: /^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z][a-z0-9-]*$/, what: "a domain" }).transform(branded<"Domain">());
 /** A path inside a repository, never above it. */

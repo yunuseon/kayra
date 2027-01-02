@@ -721,16 +721,59 @@ Preview: `POST /api/operations/app.rollback/preview`. Returns a JSON plan with s
 | `403` | Real server not confirmed | — |
 | `409` | Server busy | — |
 
+### `app.backups`
+
+The backups an app's databases can be restored from.
+
+`POST /api/operations/app.backups`
+
+| Field | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `server` | `string` | yes | — | A server of the fleet (servers/&lt;name&gt;/) Minimum length: 1. |
+| `app` | `string` | yes | — | An app name, including a removed app whose records or data remain Minimum length: 1. |
+
+Preview: `POST /api/operations/app.backups/preview`. Returns a JSON plan with status 200.
+
+| Status | Response | Content type |
+| --- | --- | --- |
+| `200` | Dry run | `application/json` |
+| `202` | Started | `application/json` |
+| `400` | Invalid input | — |
+| `403` | Real server not confirmed | — |
+| `409` | Server busy | — |
+
+### `app.restore`
+
+Put an app's databases back to a backup; what they held until now is kept beside them.
+
+`POST /api/operations/app.restore`
+
+| Field | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `server` | `string` | yes | — | A server of the fleet (servers/&lt;name&gt;/) Minimum length: 1. |
+| `app` | `string` | yes | — | An app name, including a removed app whose records or data remain Minimum length: 1. |
+| `snapshot` | `string` | yes | — | A snapshot's id from app backups, or latest Pattern: `^(latest\|[0-9a-f]{8,64})$`. |
+
+Preview: `POST /api/operations/app.restore/preview`. Returns a JSON plan with status 200.
+
+| Status | Response | Content type |
+| --- | --- | --- |
+| `200` | Dry run | `application/json` |
+| `202` | Started | `application/json` |
+| `400` | Invalid input | — |
+| `403` | Real server not confirmed | — |
+| `409` | Server busy | — |
+
 ### `job`
 
-Run a platform job now: the registry GC or Renovate.
+Run a platform job now: the registry GC, Renovate, or the dump of the apps' databases.
 
 `POST /api/operations/job`
 
 | Field | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
 | `server` | `string` | yes | — | A server of the fleet (servers/&lt;name&gt;/) Minimum length: 1. |
-| `job` | `"gc" or "renovate"` | yes | — | — |
+| `job` | `"gc" or "renovate" or "databases"` | yes | — | — |
 | `noPrs` | `boolean` | no | `false` | Renovate: log what would change, open no PRs |
 
 Preview: `POST /api/operations/job/preview`. Returns a JSON plan with status 200.

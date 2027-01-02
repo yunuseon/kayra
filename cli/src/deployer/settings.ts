@@ -18,6 +18,9 @@ export type Settings = {
   readonly gcScript: string;
   readonly renovateImage: string;
   readonly renovate: Cron | undefined;
+  /** When the apps' databases are dumped for the server's backup; undefined where its vars.yml does not ask for it. */
+  readonly databases: Cron | undefined;
+  readonly databaseScript: string;
   readonly gc: Cron;
   readonly poll: Cron;
   readonly env: Env;
@@ -54,6 +57,8 @@ export const settings = (env: NodeJS.ProcessEnv) => {
     gcScript: join(scripts, "registry-gc.sh"),
     renovateImage: env["RENOVATE_IMAGE"] ?? "",
     renovate: env["PLATFORM_RENOVATE"] === "true" ? must(parseCron(env["RENOVATE_SCHEDULE"] ?? "0 4 * * 1")) : undefined,
+    databases: (env["APP_DATABASES_BACKUP"] ?? "") === "" ? undefined : must(parseCron(env["APP_DATABASES_BACKUP"] ?? "")),
+    databaseScript: join(scripts, "database.sh"),
     gc: must(parseCron("0 3 * * *")),
     poll: must(parseCron(env["DEPLOY_POLL"] ?? "17 * * * *")),
     env: strings,

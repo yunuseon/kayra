@@ -1,8 +1,11 @@
 import { typed } from "../lib/typed.ts";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { err, ok } from "../lib/result.ts";
-import { appName, type AppName } from "./brand.ts";
+import { all, err, ok } from "../lib/result.ts";
+import { appName, databaseName, serviceName, type AppName, type DatabaseName, type ServiceName } from "./brand.ts";
+
+/** A Postgres database the app declares: which service runs it, and its name there. */
+export type Database = { readonly service: ServiceName; readonly name: DatabaseName };
 
 /**
  * An app as the operator registered it (`kayra apps`, the app role):
@@ -19,6 +22,8 @@ export type App = {
   readonly hosts: readonly string[];
   /** Secret keys, each a file under app-secrets/<app>/. */
   readonly secrets: readonly string[];
+  /** What a server that backs up its apps' databases dumps. */
+  readonly databases: readonly Database[];
 };
 
 const strings = (value: unknown, pattern: RegExp) =>
@@ -29,6 +34,19 @@ const strings = (value: unknown, pattern: RegExp) =>
 export const field = (record: object, key: string) => {
   const value: unknown = Reflect.get(record, key);
   return value;
+};
+
+/** A registration from before databases were declared has none. */
+const databasesOf = (value: unknown) => {
+  if (value === undefined) return ok<readonly Database[]>([]);
+  if (!Array.isArray(value)) return err("databases malformed");
+  return all(value.map((each: unknown) => {
+    if (typeof each !== "object" || each === null) return err("databases malformed");
+    const service = serviceName(String(field(each, "service")));
+    const name = databaseName(String(field(each, "name")));
+    if (!service.ok) return service;
+    return name.ok ? ok<Database>({ service: service.value, name: name.value }) : name;
+  }));
 };
 
 export const parseApp = (expected: string, json: unknown) => {
@@ -46,7 +64,9 @@ export const parseApp = (expected: string, json: unknown) => {
   if (typeof ref !== "string" || !/^[\w./-]+$/.test(ref)) return err(`${expected}: ref ${String(ref)}`);
   if (typeof path !== "string" || path.split("/").includes("..")) return err(`${expected}: path ${String(path)}`);
   if (hosts === undefined || secrets === undefined) return err(`${expected}: hosts or secrets malformed`);
-  return ok<App>({ name: minted.value, repo, ref, path, hosts, secrets });
+  const databases = databasesOf(field(json, "databases"));
+  if (!databases.ok) return err(`${expected}: ${databases.error}`);
+  return ok<App>({ name: minted.value, repo, ref, path, hosts, secrets, databases: databases.value });
 };
 
 /** An app registered on this server, from <platformDir>/apps/<name>.json. */

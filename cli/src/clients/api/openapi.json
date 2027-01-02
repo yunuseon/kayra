@@ -5253,9 +5253,405 @@
         }
       }
     },
+    "/operations/app.backups": {
+      "post": {
+        "summary": "The backups an app's databases can be restored from.",
+        "operationId": "app.backups",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "input": {
+                    "$schema": "https://json-schema.org/draft/2020-12/schema",
+                    "type": "object",
+                    "properties": {
+                      "server": {
+                        "type": "string",
+                        "minLength": 1,
+                        "description": "A server of the fleet (servers/<name>/)"
+                      },
+                      "app": {
+                        "type": "string",
+                        "minLength": 1,
+                        "description": "An app name, including a removed app whose records or data remain"
+                      }
+                    },
+                    "required": [
+                      "server",
+                      "app"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "options": {
+                    "$schema": "https://json-schema.org/draft/2020-12/schema",
+                    "type": "object",
+                    "properties": {
+                      "verbose": {
+                        "default": false,
+                        "type": "boolean"
+                      },
+                      "dryRun": {
+                        "default": false,
+                        "type": "boolean"
+                      },
+                      "columns": {
+                        "default": 120,
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 1000
+                      },
+                      "rows": {
+                        "default": 32,
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 1000
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  "confirm": {
+                    "type": "string",
+                    "description": "The real server's name, required before a change"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Dry run",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Preview"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "Started",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "run": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "run"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "403": {
+            "description": "Real server not confirmed"
+          },
+          "409": {
+            "description": "Server busy"
+          }
+        }
+      }
+    },
+    "/operations/app.backups/preview": {
+      "post": {
+        "summary": "Preview: The backups an app's databases can be restored from.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "input": {
+                    "$schema": "https://json-schema.org/draft/2020-12/schema",
+                    "type": "object",
+                    "properties": {
+                      "server": {
+                        "type": "string",
+                        "minLength": 1,
+                        "description": "A server of the fleet (servers/<name>/)"
+                      },
+                      "app": {
+                        "type": "string",
+                        "minLength": 1,
+                        "description": "An app name, including a removed app whose records or data remain"
+                      }
+                    },
+                    "required": [
+                      "server",
+                      "app"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "options": {
+                    "$schema": "https://json-schema.org/draft/2020-12/schema",
+                    "type": "object",
+                    "properties": {
+                      "verbose": {
+                        "default": false,
+                        "type": "boolean"
+                      },
+                      "dryRun": {
+                        "default": false,
+                        "type": "boolean"
+                      },
+                      "columns": {
+                        "default": 120,
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 1000
+                      },
+                      "rows": {
+                        "default": 32,
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 1000
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  "confirm": {
+                    "type": "string",
+                    "description": "The real server's name, required before a change"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Plan preview",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Preview"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/operations/app.restore": {
+      "post": {
+        "summary": "Put an app's databases back to a backup; what they held until now is kept beside them.",
+        "operationId": "app.restore",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "input": {
+                    "$schema": "https://json-schema.org/draft/2020-12/schema",
+                    "type": "object",
+                    "properties": {
+                      "server": {
+                        "type": "string",
+                        "minLength": 1,
+                        "description": "A server of the fleet (servers/<name>/)"
+                      },
+                      "app": {
+                        "type": "string",
+                        "minLength": 1,
+                        "description": "An app name, including a removed app whose records or data remain"
+                      },
+                      "snapshot": {
+                        "type": "string",
+                        "pattern": "^(latest|[0-9a-f]{8,64})$",
+                        "description": "A snapshot's id from app backups, or latest"
+                      }
+                    },
+                    "required": [
+                      "server",
+                      "app",
+                      "snapshot"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "options": {
+                    "$schema": "https://json-schema.org/draft/2020-12/schema",
+                    "type": "object",
+                    "properties": {
+                      "verbose": {
+                        "default": false,
+                        "type": "boolean"
+                      },
+                      "dryRun": {
+                        "default": false,
+                        "type": "boolean"
+                      },
+                      "columns": {
+                        "default": 120,
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 1000
+                      },
+                      "rows": {
+                        "default": 32,
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 1000
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  "confirm": {
+                    "type": "string",
+                    "description": "The real server's name, required before a change"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Dry run",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Preview"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "Started",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "run": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "run"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "403": {
+            "description": "Real server not confirmed"
+          },
+          "409": {
+            "description": "Server busy"
+          }
+        }
+      }
+    },
+    "/operations/app.restore/preview": {
+      "post": {
+        "summary": "Preview: Put an app's databases back to a backup; what they held until now is kept beside them.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "input": {
+                    "$schema": "https://json-schema.org/draft/2020-12/schema",
+                    "type": "object",
+                    "properties": {
+                      "server": {
+                        "type": "string",
+                        "minLength": 1,
+                        "description": "A server of the fleet (servers/<name>/)"
+                      },
+                      "app": {
+                        "type": "string",
+                        "minLength": 1,
+                        "description": "An app name, including a removed app whose records or data remain"
+                      },
+                      "snapshot": {
+                        "type": "string",
+                        "pattern": "^(latest|[0-9a-f]{8,64})$",
+                        "description": "A snapshot's id from app backups, or latest"
+                      }
+                    },
+                    "required": [
+                      "server",
+                      "app",
+                      "snapshot"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "options": {
+                    "$schema": "https://json-schema.org/draft/2020-12/schema",
+                    "type": "object",
+                    "properties": {
+                      "verbose": {
+                        "default": false,
+                        "type": "boolean"
+                      },
+                      "dryRun": {
+                        "default": false,
+                        "type": "boolean"
+                      },
+                      "columns": {
+                        "default": 120,
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 1000
+                      },
+                      "rows": {
+                        "default": 32,
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 1000
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  "confirm": {
+                    "type": "string",
+                    "description": "The real server's name, required before a change"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Plan preview",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Preview"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/operations/job": {
       "post": {
-        "summary": "Run a platform job now: the registry GC or Renovate.",
+        "summary": "Run a platform job now: the registry GC, Renovate, or the dump of the apps' databases.",
         "operationId": "job",
         "requestBody": {
           "required": true,
@@ -5278,7 +5674,8 @@
                         "type": "string",
                         "enum": [
                           "gc",
-                          "renovate"
+                          "renovate",
+                          "databases"
                         ]
                       },
                       "noPrs": {
@@ -5372,7 +5769,7 @@
     },
     "/operations/job/preview": {
       "post": {
-        "summary": "Preview: Run a platform job now: the registry GC or Renovate.",
+        "summary": "Preview: Run a platform job now: the registry GC, Renovate, or the dump of the apps' databases.",
         "requestBody": {
           "required": true,
           "content": {
@@ -5394,7 +5791,8 @@
                         "type": "string",
                         "enum": [
                           "gc",
-                          "renovate"
+                          "renovate",
+                          "databases"
                         ]
                       },
                       "noPrs": {
@@ -8326,6 +8724,8 @@
               "app.deploy",
               "app.releases",
               "app.rollback",
+              "app.backups",
+              "app.restore",
               "job",
               "status",
               "validate",

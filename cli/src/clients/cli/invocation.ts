@@ -63,6 +63,12 @@ export const fromCommand = (command: Exclude<Command, { readonly name: "serve" |
           ? { name: "app.releases", input: { server: command.server, app: command.app } }
           : { name: "app.rollback", input: { server: command.server, app: command.app, sha: command.more } },
       );
+    case "app restore":
+      return plainly(
+        command.more === undefined
+          ? { name: "app.backups", input: { server: command.server, app: command.app } }
+          : { name: "app.restore", input: { server: command.server, app: command.app, snapshot: command.more } },
+      );
     case "job":
       return plainly({ name: "job", input: { server: command.server, job: command.job, noPrs: command.noPrs } });
     case "status":
@@ -111,6 +117,8 @@ export const reaches = {
   "app.deploy": ["app", "deploy", "SERVER", "APP", "v1.2.0"],
   "app.releases": ["app", "rollback", "SERVER", "APP"],
   "app.rollback": ["app", "rollback", "SERVER", "APP", "0123abc"],
+  "app.backups": ["app", "restore", "SERVER", "APP"],
+  "app.restore": ["app", "restore", "SERVER", "APP", "0123abcd"],
   job: ["job", "SERVER", "gc"],
   status: ["status"],
   validate: ["validate"],

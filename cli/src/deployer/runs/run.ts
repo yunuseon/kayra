@@ -56,7 +56,7 @@ export type Outcome = {
 };
 
 /** A build, its push and its pull need room, and a disk that fills up in between takes the running apps with it. */
-const roomNeeded = 1_073_741_824;
+export const roomNeeded = 1_073_741_824;
 
 /** How often, and how far apart, a URL is asked before it counts as not ready: a minute. */
 const tries = 30;

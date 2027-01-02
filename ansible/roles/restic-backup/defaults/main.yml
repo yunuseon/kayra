@@ -1,0 +1,5 @@
+---
+# Where the platform's deployer dumps the apps' databases (databases/) and
+# restores them from (restore/), with restic_backup.app_databases.
+restic_backup_app_databases_dir: /opt/platform/backups
+restic_backup_paths: "{{ restic_backup.paths + ([restic_backup_app_databases_dir ~ '/databases'] if restic_backup.app_databases is defined else []) }}"

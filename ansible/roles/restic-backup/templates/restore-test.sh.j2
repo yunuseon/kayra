@@ -39,12 +39,21 @@ find "$target" -mindepth 1 -delete
 # Waits out a backup's or prune's lock; reads a twelfth of the data, a
 # different one each month, so all of it once a year.
 restic check --retry-lock 1h --read-data-subset "$(date +%m | sed 's/^0//')/12"
-restic restore latest --host '{{ inventory_hostname }}' --target "$target"{% for path in restic_backup.restore_test_paths | default([]) %} --include {{ path | quote }}{% endfor %}
+{% set test_paths = (restic_backup.restore_test_paths + restic_backup_paths | difference(restic_backup.paths)) if restic_backup.restore_test_paths is defined else [] %}
+restic restore latest --host '{{ inventory_hostname }}' --target "$target"{% for path in test_paths %} --include {{ path | quote }}{% endfor %}
 
 {% for db in restic_backup.postgres | default([]) %}
 pg_restore --list "${target}{{ restic_backup.dir }}/dumps/{{ db.name }}.dump" >/dev/null
 echo "{{ db.name }}: dump readable"
 {% endfor %}
+{% if restic_backup.app_databases is defined %}
+find "${target}{{ restic_backup_app_databases_dir }}/databases" -name '*.dump' > /tmp/app-databases
+while IFS= read -r dump; do
+    # What every dump in pg_dump's custom format begins with; restic has checked the rest of it.
+    [ "$(head -c 5 "$dump")" = PGDMP ]
+    echo "${dump#"${target}{{ restic_backup_app_databases_dir }}/databases/"}: dump readable"
+done < /tmp/app-databases
+{% endif %}
 echo "restored $(find "$target" -type f | wc -l) files, $(du -sh "$target" | cut -f1)"
 find "$target" -mindepth 1 -delete
 echo "restore test passed"

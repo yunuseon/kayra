@@ -82,7 +82,7 @@ test("a command's help: what it does, its arguments with the fleet's servers, ex
     ok(help.out.endsWith("\n\nDocs: <https://yunuseon.github.io/kayra/>"), help.out);
   }
   ok(kayra("app", "--help").out.includes("\nIn an app's repository:\n  init "));
-  ok(kayra("job", "--help").out.includes("JOB            Which job (choices: gc, renovate)"));
+  ok(kayra("job", "--help").out.includes("JOB            Which job (choices: gc, renovate, databases)"));
 });
 
 test("serve selects either client or both, and replaces the old ui command", () => {

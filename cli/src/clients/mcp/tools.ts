@@ -41,6 +41,8 @@ export const reaches = {
   "app.deploy": { tool: "app_deploy" },
   "app.releases": { tool: "app_releases" },
   "app.rollback": { tool: "app_rollback" },
+  "app.backups": { tool: "app_backups" },
+  "app.restore": { tool: "app_restore" },
   job: { tool: "job" },
   status: { tool: "status" },
   validate: { tool: "validate" },

@@ -165,6 +165,9 @@
             "type": "string"
           }
         },
+        "app_databases": {
+          "type": "string"
+        },
         "restore_test_paths": {
           "type": "array",
           "items": {
@@ -265,7 +268,7 @@
         "paths"
       ],
       "additionalProperties": {},
-      "description": "The nightly restic backup: what, where to (SFTP), when, how long kept, the Postgres databases dumped first (each reached as host on network), and the monthly restore test."
+      "description": "The nightly restic backup: what, where to (SFTP), when, how long kept, the Postgres databases dumped first (each reached as host on network), and the monthly restore test. app_databases, on a platform server: a five-field cron spec, before schedule, at which the deployer dumps the databases its apps declare in app.yml, to be backed up too; without it none is."
     },
     "monitor": {
       "type": "object",

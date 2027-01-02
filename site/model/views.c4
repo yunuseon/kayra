@@ -42,6 +42,19 @@ views {
     platform.traefik -> platform.appContainers 'routes to the new release'
   }
 
+  dynamic view databaseBackups {
+    title 'An app\'s database, backed up and put back'
+    description 'The dump runs inside the database\'s own container; the backup sees only files'
+    platform.deployer -> platform.appContainers 'at night: pg_dump of each declared database'
+    platform.deployer -> platform.backup 'the dumps'
+    platform.backup -> backupStore 'an encrypted snapshot'
+    operator -> kayra.cli 'kayra app restore, with a snapshot'
+    platform.backup -> backupStore 'fetches that snapshot\'s dumps'
+    platform.deployer -> platform.backup 'takes them over'
+    platform.deployer -> platform.appContainers 'loads them beside what is in use, stops the app, swaps, deploys the last good release'
+    autoLayout TopBottom
+  }
+
   dynamic view blueGreenSwitch {
     title 'A blue/green deploy'
     platform.deployer -> platform.appContainers 'starts the next copy beside the live one'

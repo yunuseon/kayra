@@ -122,6 +122,8 @@ routes:                        # how the app is reached; see Routes
   - {host: api, service: api, port: 3000}
 secrets: [DATABASE_PASSWORD]   # values provided by the operator per environment
 config: [FEATURE_FLAGS]        # same, but not secret
+databases:                     # optional: what a backup of your data holds
+  - {service: db, name: shop}
 blue_green:                    # optional: deploys without a gap
   services: {db: stable}
 ```
@@ -132,6 +134,11 @@ blue_green:                    # optional: deploys without a gap
   files, code and the rest of `routes` do not. `kayra app values` lists what
   is still missing; `app config set`, `app secret import` and
   `app secret generate` fill it in ([CLI](../../reference/cli/#an-apps-values)).
+- `databases` names your Postgres databases, each by the compose service that
+  runs it (the official `postgres` image, or one built on it). On a server whose
+  operator backs databases up, each is dumped nightly, and the operator can
+  [put one back](../../guides/lose-a-server/). Your app hands over no
+  password. Changing the list needs the operator to re-register the app.
 - `blue_green` starts the next release beside the live one instead of replacing
   it; what your app must be able to do for that is in
   [deploying without a gap](../blue-green/).
@@ -263,6 +270,9 @@ For example, to replace a field without cutting off rollback:
 | Expand | Add the new optional field and keep the old field. Update readers to tolerate both. |
 | Migrate | Backfill the new field and have consumers read and write the new representation while maintaining old-release compatibility. |
 | Contract | Remove the old field once all supported releases, workers and readers have stopped using it. |
+
+A restored backup is older than the release that runs: its migrations must be
+able to start from it, as they would from any earlier release.
 
 When two releases cannot share the schema, an app that deploys blue/green says
 `overlap: false` ([deploying without a gap](../blue-green/)).

@@ -25,12 +25,19 @@ test("platform scheduler invokes only due actions, leaving the queue to its call
       // eslint-disable-next-line functional/immutable-data -- record this action
       calls.push("renovate");
     },
+    databases: () => {
+      // eslint-disable-next-line functional/immutable-data -- record this action
+      calls.push("databases");
+    },
   };
-  const schedules = { poll: cron("17 * * * *"), gc: cron("0 3 * * *"), renovate: cron("0 4 * * 1") };
+  const schedules = { poll: cron("17 * * * *"), gc: cron("0 3 * * *"), renovate: cron("0 4 * * 1"), databases: cron("30 2 * * *") };
   tick(schedules, actions, new Date(2026, 9, 26, 4, 0));
   deepStrictEqual(calls, ["renovate"]);
   tick(schedules, actions, new Date(2026, 9, 26, 4, 17));
   deepStrictEqual(calls, ["renovate", "poll"]);
   tick({ ...schedules, renovate: undefined }, actions, new Date(2026, 9, 26, 3, 0));
   deepStrictEqual(calls, ["renovate", "poll", "gc"]);
+  tick(schedules, actions, new Date(2026, 9, 26, 2, 30));
+  tick({ ...schedules, databases: undefined }, actions, new Date(2026, 9, 26, 2, 30));
+  deepStrictEqual(calls, ["renovate", "poll", "gc", "databases"]);
 });

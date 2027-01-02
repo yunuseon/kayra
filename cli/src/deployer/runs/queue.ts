@@ -9,6 +9,8 @@ export type JobWhy = "schedule" | "manual";
 
 export type Work =
   | { readonly kind: "deploy"; readonly app: AppName; readonly ref: string; readonly why: Why }
+  /** An app's databases, from the files a backup brought back (databases.ts). */
+  | { readonly kind: "restore"; readonly app: AppName; readonly why: "restore" }
   | { readonly kind: "job"; readonly job: JobName; readonly dryRun: boolean; readonly why: JobWhy };
 
 /** `id` is the run's, given when it is asked for, so the asker can follow it from the start. */
@@ -17,10 +19,24 @@ export type Request = { readonly id: RunId; readonly owner: Owner; readonly work
 export const jobRequest = (id: RunId, job: JobName, dryRun: boolean, why: JobWhy) =>
   typed<Request>({ id, owner: jobOwner(job), work: { kind: "job", job, dryRun, why } });
 
+/** What a restore's run says it does, and how `resume` knows one again. */
+export const restoring = "restore databases";
+
+const whatOf = (work: Work) => {
+  switch (work.kind) {
+    case "deploy":
+      return `deploy ${work.ref}`;
+    case "restore":
+      return restoring;
+    case "job":
+      return `${work.job}${work.dryRun ? " (dry run)" : ""}`;
+  }
+};
+
 /** A run's meta.json `what` and `why`. */
 export const describe = (request: Request) =>
   Object.freeze({
-    what: request.work.kind === "deploy" ? `deploy ${request.work.ref}` : `${request.work.job}${request.work.dryRun ? " (dry run)" : ""}`,
+    what: whatOf(request.work),
     why: request.work.why,
   });
 

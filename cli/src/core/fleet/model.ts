@@ -37,6 +37,8 @@ export type Server = {
   readonly inventory: Inventory | undefined;
   /** vars.yml's restic_backup.dir, where the backup stack runs. */
   readonly backupDir: RemotePath | undefined;
+  /** restic_backup.app_databases is set: the databases its apps declare are backed up. */
+  readonly backsUpDatabases: boolean;
   /** Where kayra keeps its own file on the server, the version that set it up. */
   readonly kayraDir: RemotePath;
   readonly versionFile: RemotePath;

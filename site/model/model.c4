@@ -24,6 +24,10 @@ model {
     technology "Let's Encrypt"
     description 'Certificates by HTTP-01, or DNS-01 where the internet cannot reach'
   }
+  backupStore = external 'Backup store' {
+    technology 'Any SFTP server, such as a Hetzner Storage Box'
+    description 'Keeps the encrypted backups, away from the server they are of'
+  }
   localProgram = tool 'Local program' {
     description 'A script or client on the operator machine, authenticated by the private discovery token'
   }
@@ -99,6 +103,10 @@ model {
       technology 'Docker Compose'
       description "One compose project per app, admitted by the compose policy; on platform-public"
     }
+    backup = service 'Backup' {
+      technology 'restic'
+      description "Only where the server's vars.yml asks for it: nightly, the apps' database dumps and the paths it names"
+    }
   }
 
   // Operating the fleet
@@ -128,6 +136,9 @@ model {
   platform.deployer -> platform.appContainers 'admits the compose files, docker compose up'
   platform.deployer -> platform.traefik 'blue/green: writes which copy is live; asks the next one through it'
   platform.deployer -> appRepo 'commit statuses'
+  platform.deployer -> platform.appContainers 'dumps and restores the databases they declare, inside their containers'
+  platform.deployer -> platform.backup 'leaves the dumps; takes back what a restore fetched'
+  platform.backup -> backupStore 'encrypted snapshots, over SFTP'
 
   // Traffic
   visitor -> platform.traefik 'HTTPS'

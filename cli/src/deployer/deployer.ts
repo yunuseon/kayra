@@ -4,7 +4,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { field, registered, registrations, type App } from "./app.ts";
-import { appName, appOwner, newRunId, type Owner } from "./brand.ts";
+import { appName, appOwner, isJobName, newRunId, type Owner } from "./brand.ts";
 import { builderResolve } from "./build/client.ts";
 import { json, send } from "../lib/http.ts";
 import { describe, empty, enqueue, finish, jobRequest, type Queue, type Request, type Why } from "./runs/queue.ts";
@@ -13,7 +13,8 @@ import { deliver } from "./forges/notify.ts";
 import { schedule } from "./schedule.ts";
 import { runMaintenance, type MaintenanceEffects } from "./runs/maintenance.ts";
 import { tidy } from "./runs/blue-green.ts";
-import { commandExecution, copyEffects, effects, runPage } from "./runs/effects.ts";
+import { backUpDatabases, restoreDatabases, type DatabaseEffects } from "./runs/databases.ts";
+import { commandExecution, copyEffects, databaseEffects, effects, runPage, siteOf } from "./runs/effects.ts";
 import { deploy, type Effects, type Outcome } from "./runs/run.ts";
 import { resume, toRestore, type Deployed } from "./runs/restore.ts";
 import { spawnLines } from "./process.ts";
@@ -28,27 +29,30 @@ import { composeProjectRunning } from "./build/compose.ts";
  * The deployer: the half that holds the docker socket and the app secrets.
  * Never routed by Traefik. It queues runs, asks the builder for bundles,
  * admits and starts them, records releases, posts commit statuses, and runs
- * the platform's scheduled jobs (registry GC, Renovate, the hourly poll).
+ * the platform's scheduled jobs (registry GC, Renovate, the dump of the apps'
+ * databases, the hourly poll).
  *
  *   :8090  platform-internal: POST /push/<app> (the builder, after a webhook),
  *          GET /health (the builder, for deploy.<domain>/health)
- *   :8091  inside the container only: POST /deploy, POST /job (kayra app …, kayra job …)
+ *   :8091  inside the container only: POST /deploy, POST /restore, POST /job (kayra app …, kayra job …)
  */
 
 const keepRuns = 50;
 
 const registeredApps = (s: Settings) => registrations(s.platformDir).apps;
 
-const work = async (s: Settings, request: Request, fx: Effects, exec: MaintenanceEffects["exec"]) => {
-  if (request.work.kind === "deploy") {
-    const app = registered(s.platformDir, request.work.app);
-    if (!app.ok) {
-      fx.log(app.error);
-      return typed<Outcome>({ ok: false });
-    }
-    return deploy(app.value, request.work.ref, { appsDir: s.appsDir, policyScript: s.policyScript, blueGreenPolicyScript: s.blueGreenPolicyScript, domain: s.domain }, fx);
+const work = async (s: Settings, request: Request, fx: Effects, data: DatabaseEffects, exec: MaintenanceEffects["exec"]) => {
+  if (request.work.kind === "job") {
+    return request.work.job === "databases"
+      ? request.work.dryRun ? { ok: false, error: "the databases job has no dry run" } : backUpDatabases(registeredApps(s), s.platformDir, data)
+      : typed<Outcome>(await runMaintenance({ job: request.work.job, dryRun: request.work.dryRun }, s, { token, exec }));
   }
-  return typed<Outcome>(await runMaintenance(request.work, s, { token, exec }));
+  const app = registered(s.platformDir, request.work.app);
+  if (!app.ok) {
+    fx.log(app.error);
+    return typed<Outcome>({ ok: false });
+  }
+  return request.work.kind === "restore" ? restoreDatabases(app.value, s.platformDir, data) : deploy(app.value, request.work.ref, siteOf(s), fx);
 };
 
 /** The daemon's one mutable cell: the queue, swapped whole on every change. */
@@ -87,7 +91,7 @@ const swap = (s: Settings, change: (queue: Queue) => Change) => {
 
 /** A request on record as queued before the queue sees it, so whoever asked can follow it by its id at once. */
 const ask = (s: Settings, request: Request) => {
-  if (request.work.kind === "deploy" && !leases.has(request.owner)) {
+  if (request.work.kind !== "job" && !leases.has(request.owner)) {
     const app = request.work.app;
     try {
       const lease = acquireComposeAppLease(join(s.platformDir, "removal-locks"), app);
@@ -134,7 +138,8 @@ const start = async (s: Settings, request: Request) => {
   };
   const scratch = mkdtempSync(join(tmpdir(), `${id}-`));
   const lease = leases.get(request.owner);
-  const outcome = await work(s, request, effects(s, request.owner, id, scratch, log, lease?.fd), commandExecution(log)).catch((error: unknown) => {
+  const fx = effects(s, request.owner, id, scratch, log, lease?.fd);
+  const outcome = await work(s, request, fx, databaseEffects(s, fx, log, lease?.fd), commandExecution(log)).catch((error: unknown) => {
     log(`deployer: ${String(error)}`);
     return typed<Outcome>({ ok: false, error: "the deployer failed; see the log" });
   });
@@ -198,9 +203,11 @@ const restore = async (s: Settings) => {
   const cut = registrationsNow.map((app) => ({ app, next: resume(runsOf(runsDir(s), appOwner(app.name))) } as const));
   cut.forEach(({ app, next }) => {
     if (next.kind === "again") ask(s, deployRequest(app, next.ref, "restore"));
+    const live = releasesOf(s.platformDir, app.name)[0]?.sha;
+    if (next.kind === "live" && live !== undefined) ask(s, deployRequest(app, live, "restore"));
     if (next.kind === "giveUp") void giveUp(s, app);
   });
-  const apps = registrationsNow.filter((app) => !cut.some((each) => each.app === app && each.next.kind === "again"));
+  const apps = registrationsNow.filter((app) => !cut.some((each) => each.app === app && (each.next.kind === "again" || each.next.kind === "live")));
   const states = await Promise.all(apps.map(async (app) => [app.name, await composeProjectRunning(app, (argv, options) => spawnLines(argv, options, () => undefined))] as const));
   const up = new Map(states);
   toRestore(
@@ -307,8 +314,22 @@ const control = async (s: Settings, request: IncomingMessage, response: ServerRe
     accept(s, response, deployRequest(app.value, typeof ref === "string" && ref !== "" ? ref : app.value.ref, why));
     return;
   }
+  if (path === "/restore") {
+    const name = field(input, "app");
+    const app = registered(s.platformDir, typeof name === "string" ? name : "");
+    if (!app.ok) {
+      send(response, 404, `${app.error}\n`);
+      return;
+    }
+    accept(s, response, { id: newId(), owner: appOwner(app.value.name), work: { kind: "restore", app: app.value.name, why: "restore" } });
+    return;
+  }
   const job = field(input, "job");
-  if (path === "/job" && (job === "gc" || job === "renovate")) {
+  if (path === "/job" && isJobName(job)) {
+    if (job === "databases" && s.databases === undefined) {
+      send(response, 409, "this server backs up no app databases: restic_backup.app_databases in its vars.yml\n");
+      return;
+    }
     if (job === "renovate" && s.renovate === undefined) {
       send(response, 409, "this server has no renovate_repositories\n");
       return;
@@ -328,6 +349,7 @@ export const serveDeployer = async (env: NodeJS.ProcessEnv) => {
   schedule(s, {
     poll: () => { void poll(s); },
     gc: () => { ask(s, jobRequest(newId(), "gc", false, "schedule")); },
+    databases: () => { ask(s, jobRequest(newId(), "databases", false, "schedule")); },
     renovate: () => { ask(s, jobRequest(newId(), "renovate", false, "schedule")); },
   });
   setTimeout(() => { void restore(s); }, restoreAfter);

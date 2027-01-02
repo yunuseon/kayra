@@ -12,7 +12,7 @@ import { doctor } from "../recipes/doctor.ts";
 import { appPurge, apps, deployer, type DeployerCommand } from "../recipes/apps.ts";
 import type { Engine } from "../recipes/steps.ts";
 import { adopt, deploy, down, hosts, preview, provision, setup, up, verify } from "../recipes/host.ts";
-import { backupTest } from "../recipes/backup.ts";
+import { appBackups, appRestore, backupTest } from "../recipes/backup.ts";
 import { certsFor } from "../recipes/certs.ts";
 import { ssh } from "../recipes/ssh.ts";
 import { look } from "../status/look.ts";
@@ -79,6 +79,8 @@ const invocations = z.discriminatedUnion("name", [
   z.strictObject({ name: z.literal("app.deploy"), input: operations["app.deploy"].input }),
   z.strictObject({ name: z.literal("app.releases"), input: operations["app.releases"].input }),
   z.strictObject({ name: z.literal("app.rollback"), input: operations["app.rollback"].input }),
+  z.strictObject({ name: z.literal("app.backups"), input: operations["app.backups"].input }),
+  z.strictObject({ name: z.literal("app.restore"), input: operations["app.restore"].input }),
   z.strictObject({ name: z.literal("job"), input: operations.job.input }),
   z.strictObject({ name: z.literal("status"), input: operations.status.input }),
   z.strictObject({ name: z.literal("validate"), input: operations.validate.input }),
@@ -162,6 +164,8 @@ const plans: Plans = {
   "app.deploy": onDeployer<"app.deploy">((app, input) => ({ kind: "deploy", app, more: input.ref } as const)),
   "app.releases": onDeployer<"app.releases">((app) => ({ kind: "rollback", app, more: undefined } as const)),
   "app.rollback": onDeployer<"app.rollback">((app, input) => ({ kind: "rollback", app, more: input.sha } as const)),
+  "app.backups": (ctx, input) => flatMap(onApp(ctx, input), ([target, app]) => appBackups(target, app)),
+  "app.restore": (ctx, input) => flatMap(onApp(ctx, input), ([target, app]) => appRestore(target, app, input.snapshot)),
   job: (ctx, input) => flatMap(onServer(ctx, input.server), (target) => deployer(target, { kind: "job", job: input.job, noPrs: input.noPrs })),
   doctor: (ctx) => ok(doctor(ctx.fleet, ctx.engine)),
   certs: (ctx, input) =>

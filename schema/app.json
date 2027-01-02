@@ -98,6 +98,30 @@
         "type": "string"
       }
     },
+    "databases": {
+      "description": "The app's Postgres databases. A server whose operator backs up app databases (restic_backup.app_databases) dumps each nightly; kayra app restore brings them back. Declaring them costs nothing elsewhere.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "service": {
+            "description": "The compose service that runs it: the official postgres image, or one built on it.",
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]*$"
+          },
+          "name": {
+            "description": "The database's name there.",
+            "type": "string",
+            "pattern": "^[a-z_][a-z0-9_]{0,39}$"
+          }
+        },
+        "required": [
+          "service",
+          "name"
+        ],
+        "additionalProperties": false
+      }
+    },
     "blue_green": {
       "description": "Opt in to blue/green deploys: the next release starts beside the live one and takes over once it answers. Without it, a deploy replaces the app's containers in place.",
       "type": "object",

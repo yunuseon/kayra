@@ -1,0 +1,100 @@
+---
+title: Back up an app's database and lose a server
+description: Turn on backups of the apps' databases, test them, put one back, and bring a lost server's apps up on a new one.
+sidebar:
+  order: 3
+---
+import { Aside, Steps } from "@astrojs/starlight/components";
+import { LikeC4View } from "likec4:react";
+
+Most of a server can be built again from the fleet: `kayra up` sets up the
+machine, the platform and the apps. What an app wrote into its database cannot.
+Backing that up is off until you turn it on for a server.
+
+<LikeC4View viewId="databaseBackups" client:only="react" />
+
+## Turn it on
+
+The app says which databases it has, in its `app.yml`:
+
+```yaml
+databases:
+  - {service: db, name: shop}
+```
+
+The server says that they are backed up, and where to, in its `vars.yml`:
+
+```yaml
+restic_backup:
+  dir: /opt/backup
+  repository: "sftp:backup-target:backups/shop-prod"
+  paths: []                            # directories to back up beside the databases
+  app_databases: "30 2 * * *"          # dump the apps' databases
+  schedule: "0 3 * * *"                # then back everything up
+  restore_test_schedule: "0 5 1 * *"
+  keep: {daily: 7, weekly: 5, monthly: 12}
+  ssh: {public_key: "ssh-ed25519 …", host: u1.your-storagebox.de, user: u1, port: 23, known_host: "[u1.your-storagebox.de]:23 ssh-ed25519 …"}
+```
+
+Its `secrets.yml` holds `restic_backup_password` and `restic_backup_ssh_key`.
+Keep the password somewhere that outlives the server and your computer: without
+it the backup cannot be opened.
+
+`kayra deploy shop-prod` applies both. Then make the first backup and test it:
+
+```bash
+kayra job shop-prod databases
+kayra backup test shop-prod
+```
+
+The dump runs inside the database's own container, so neither the app nor
+you hand over a password. A dump that fails raises an alert, and the one before
+it stays.
+
+<Aside title="What is covered">
+  Postgres, from the official image or one built on it. Files an app keeps in a
+  volume are not: add `/var/lib/docker/volumes/<app>_<volume>/_data` to `paths`
+  for those. Whatever was written after the last dump is lost with the server.
+</Aside>
+
+## Put a database back
+
+```bash
+kayra app restore shop-prod shop            # the backups there are
+kayra app restore shop-prod shop 4f9a1c02   # back to that one
+```
+
+The backup is loaded beside the database in use first, while the app keeps
+serving; one that does not load changes nothing. Then the app stops for a
+moment, the loaded database takes the other's place, and the release that ran
+starts again. Its migrations bring an older backup up to date.
+
+What the database held until then stays in the same Postgres as
+`<name>_before_restore`, until the next restore.
+
+## Lose the server
+
+<Steps>
+
+1. Build it again from the fleet: `kayra up shop-prod`. Same name, same
+   `secrets.yml`: the new server opens the old one's backups.
+
+2. Point the DNS at its address, if that changed.
+
+3. Deploy each app, which creates its databases, empty: `kayra app deploy shop-prod shop`.
+
+4. List the backups, and restore one from before the loss by its id. Not
+   `latest`: once the new server has made a backup of its own, that is the empty one.
+
+   ```bash
+   kayra app restore shop-prod shop
+   kayra app restore shop-prod shop 4f9a1c02
+   ```
+
+5. `kayra verify shop-prod`.
+
+</Steps>
+
+Practise it before you need it, on a multipass server with a copy of the
+server's folder and a repository of its own. kayra's own lab does exactly this
+(`test/lab/restore.sh`).

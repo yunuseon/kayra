@@ -111,7 +111,8 @@ export const parseServer = (files: ServerFiles) => {
   if (!vars.ok) return err(`vars.yml ${vars.error}`);
   const varsChecked = checkVars(vars.value, kind, files.setup);
   if (!varsChecked.ok) return varsChecked;
-  const backup = mapping(vars.value["restic_backup"])?.["dir"];
+  const resticBackup = mapping(vars.value["restic_backup"]);
+  const backup = resticBackup?.["dir"];
   const backupDir = typeof backup === "string" ? remotePath(backup) : ok(undefined);
   if (!backupDir.ok) return err(`vars.yml: restic_backup.dir ${backupDir.error}`);
   const kayraDir = kayraDirOf(vars.value);
@@ -135,6 +136,7 @@ export const parseServer = (files: ServerFiles) => {
     usesAcmeDns: typeof vars.value["acme_dns"] === "string" && vars.value["acme_dns"] !== "",
     inventory: inventory.value,
     backupDir: backupDir.value,
+    backsUpDatabases: resticBackup?.["app_databases"] !== undefined,
     kayraDir: kayraDir.value,
     versionFile: versionFile.value,
     hasSetup: files.setup !== undefined,

@@ -12,6 +12,7 @@
 #     (compose-policy.sh, as the deployer runs it: no Traefik label, no
 #     platform network, each route to one of its services), with placeholder
 #     values for the images, config and secrets, and hosts under example.test
+#   - each database it declares is in one of its services
 #
 # Needs git, jq, yq and the docker CLI with Compose (no daemon: `compose
 # config` only reads files). Written for macOS's bash 3.2 too: no mapfile.
@@ -80,6 +81,17 @@ if violations="$(bash "${KAYRA_ROOT}/scripts/platform/compose-policy.sh" "$name"
 else
     while IFS= read -r line; do fail "compose policy: ${line}"; done <<< "$violations"
 fi
+
+# ── Databases ───────────────────────────────────────────────────────────────
+declared="$(yq -r '.databases // [] | .[] | .service + " " + .name' "$manifest")"
+while read -r service database; do
+    [ -n "$service" ] || continue
+    if jq -e --arg service "$service" '.services | has($service)' "${work}/config.json" > /dev/null; then
+        pass "database ${database}: in ${service}"
+    else
+        fail "database ${database}: there is no service ${service}"
+    fi
+done <<< "$declared"
 
 # ── Blue/green ──────────────────────────────────────────────────────────────
 blue_green="$(yq -o=json -I0 '.blue_green' "$manifest")"

@@ -15,7 +15,7 @@ import { runMaintenance, type MaintenanceEffects } from "./runs/maintenance.ts";
 import { tidy } from "./runs/blue-green.ts";
 import { commandExecution, copyEffects, effects, runPage } from "./runs/effects.ts";
 import { deploy, type Effects, type Outcome } from "./runs/run.ts";
-import { toRestore, type Deployed } from "./runs/restore.ts";
+import { resume, toRestore, type Deployed } from "./runs/restore.ts";
 import { spawnLines } from "./process.ts";
 import { abandonInterruptedRuns, appendLog, meta, prune, releasesOf, runsOf, writeMeta } from "./runs/store.ts";
 import { runsDir, settings, token, type Settings } from "./settings.ts";
@@ -113,6 +113,15 @@ const ask = (s: Settings, request: Request) => {
   }
 };
 
+/** Bookkeeping that may fail without taking the daemon, and with it every other app's runs, down. */
+const keeping = (write: () => void) => {
+  try {
+    write();
+  } catch (error) {
+    console.error(String(error));
+  }
+};
+
 const newId = () => newRunId(new Date(), randomBytes(3).toString("hex"));
 
 const start = async (s: Settings, request: Request) => {
@@ -129,7 +138,8 @@ const start = async (s: Settings, request: Request) => {
     log(`deployer: ${String(error)}`);
     return typed<Outcome>({ ok: false, error: "the deployer failed; see the log" });
   });
-  writeMeta(runs, request.owner, {
+  // A full disk may refuse even this: the run then ends on record when the deployer next starts.
+  keeping(() => { writeMeta(runs, request.owner, {
     ...(meta(runs, request.owner, id) ?? begun),
     ...(outcome.sha === undefined ? {} : { sha: outcome.sha }),
     state: outcome.ok ? "success" : "failure",
@@ -137,7 +147,7 @@ const start = async (s: Settings, request: Request) => {
     ...(outcome.error === undefined ? {} : { error: outcome.error }),
     ...(outcome.urls === undefined ? {} : { urls: outcome.urls }),
     ...(outcome.checks === undefined ? {} : { checks: outcome.checks }),
-  });
+  }); });
   await deliver(
     s.notifier,
     { server: s.server, request, ok: outcome.ok, ...(outcome.sha === undefined ? {} : { sha: outcome.sha }), ...(outcome.error === undefined ? {} : { error: outcome.error }), page: runPage(s, request.owner, id) },
@@ -167,14 +177,30 @@ const poll = async (s: Settings) => {
   );
 };
 
+/** An app's deploy took the deployer down twice: it is not tried a third time, and somebody has to hear of it. */
+const giveUp = async (s: Settings, app: App) => {
+  const request = deployRequest(app, app.ref, "restore");
+  const interrupted = runsOf(runsDir(s), request.owner)[0]?.id ?? request.id;
+  const error = "the deployer restarted in the middle of it twice, so it is not tried again by itself";
+  console.log(`${app.name}: ${error}`);
+  await deliver(s.notifier, { server: s.server, request, ok: false, error, page: runPage(s, request.owner, interrupted) }, console.log);
+};
+
 /**
- * After the deployer starts (and Docker with it): each app that was deployed
- * and runs no container now, deployed again at the release that ran. A Docker
+ * After the deployer starts (and Docker with it): a deploy it went away from
+ * is asked for again, and each other app that was deployed and runs no
+ * container now is deployed again at the release that ran. A Docker
  * update or a reboot stops every container; an app deployed before the
  * platform gave every service a restart policy would otherwise stay down.
  */
 const restore = async (s: Settings) => {
-  const apps = registeredApps(s);
+  const registrationsNow = registeredApps(s);
+  const cut = registrationsNow.map((app) => ({ app, next: resume(runsOf(runsDir(s), appOwner(app.name))) } as const));
+  cut.forEach(({ app, next }) => {
+    if (next.kind === "again") ask(s, deployRequest(app, next.ref, "restore"));
+    if (next.kind === "giveUp") void giveUp(s, app);
+  });
+  const apps = registrationsNow.filter((app) => !cut.some((each) => each.app === app && each.next.kind === "again"));
   const states = await Promise.all(apps.map(async (app) => [app.name, await composeProjectRunning(app, (argv, options) => spawnLines(argv, options, () => undefined))] as const));
   const up = new Map(states);
   toRestore(
@@ -295,7 +321,7 @@ const control = async (s: Settings, request: IncomingMessage, response: ServerRe
 
 export const serveDeployer = async (env: NodeJS.ProcessEnv) => {
   const s = settings(env);
-  abandonInterruptedRuns(runsDir(s), () => new Date().toISOString());
+  keeping(() => { abandonInterruptedRuns(runsDir(s), () => new Date().toISOString()); });
   await clearCopies(s);
   createServer(pushHandler(s, gather)).listen(8090);
   createServer(handle((request, response) => control(s, request, response))).listen(8091, "127.0.0.1");

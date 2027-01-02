@@ -98,6 +98,10 @@ whatever the failed release's migrations did to the database, so keep them
 compatible ([below](#databases-and-migrations)). With
 [blue/green](../blue-green/) the old one keeps answering instead.
 
+A deploy cut short because the server restarted is started again once it is
+back. One that finds less than 1 GiB free on the server's disk is refused before
+anything is built or stopped.
+
 A release counts as good once it was ready, and only those are offered by
 `kayra app rollback <server> <app>`.
 

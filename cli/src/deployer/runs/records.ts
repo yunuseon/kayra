@@ -53,6 +53,8 @@ export type RunMeta = {
   readonly checks?: readonly Check[];
   /** It began to replace what ran: if it then failed, the newest release no longer runs as it was. */
   readonly replaced?: true;
+  /** The deployer went away while this run waited or was at work: nothing judged its commit. */
+  readonly interrupted?: "waiting" | "running";
 };
 
 /** A release record's compact UTC time, 20261018T101500Z, as ISO 8601. */
@@ -104,6 +106,7 @@ export const parseMeta = (json: unknown) => {
   const urls = texts(field(json, "urls"));
   const checks = field(json, "checks");
   const replaced = field(json, "replaced");
+  const interrupted = field(json, "interrupted");
   if (!id.ok || typeof owner !== "string" || typeof what !== "string" || typeof started !== "string") return undefined;
   if (!isWhy(why) || !isState(state)) return undefined;
   return typed<RunMeta | undefined>({
@@ -119,6 +122,7 @@ export const parseMeta = (json: unknown) => {
     ...(urls === undefined ? {} : { urls }),
     ...(Array.isArray(checks) ? { checks: Object.freeze(checks.flatMap(parseCheck)) } : {}),
     ...(replaced === true ? { replaced } : {}),
+    ...(interrupted === "waiting" || interrupted === "running" ? { interrupted } : {}),
   });
 };
 

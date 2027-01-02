@@ -22,8 +22,8 @@ test("startup abandons unfinished runs while preserving terminal and malformed r
     writeFileSync(malformed, "not json");
     abandonInterruptedRuns(runs, now);
     const failure = { state: "failure", error: "the deployer restarted before this run ended", finished: "2026-10-18T13:00:00.000Z" };
-    deepStrictEqual(meta(runs, owner, queued.id), { ...queued, ...failure });
-    deepStrictEqual(meta(runs, owner, running.id), { ...running, ...failure });
+    deepStrictEqual(meta(runs, owner, queued.id), { ...queued, ...failure, interrupted: "waiting" });
+    deepStrictEqual(meta(runs, owner, running.id), { ...running, ...failure, interrupted: "running" });
     deepStrictEqual(meta(runs, owner, done.id), done);
     strictEqual(readFileSync(malformed, "utf8"), "not json");
     strictEqual(now.mock.callCount(), 2);

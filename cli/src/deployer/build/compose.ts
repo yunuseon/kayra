@@ -78,9 +78,40 @@ export const copyLogs = (app: ComposeApp, color: Color) => typed<Argv>(["docker"
 
 export const appLogs = (app: ComposeApp) => typed<Argv>(["docker", "compose", "-p", app.name, "logs", "--no-color", "--tail", "50"]);
 
+/**
+ * What a Compose killed while it replaced a container leaves: the next one,
+ * created under a temporary name and never started, beside the one it was to
+ * replace. The next `up` would remove the one that runs, keep the other, not
+ * start it, and fail. A never-started container on its own is fine: `up`
+ * starts it.
+ */
+export const halfMade = (stdout: string) => {
+  const containers = stdout.split("\n").flatMap((line) => {
+    const [id = "", service = "", state = ""] = line.split("|");
+    return Object.freeze(id === "" ? [] : [{ id, service, state } as const]);
+  });
+  return Object.freeze(containers
+    .filter(({ service, state }) => state === "created" && containers.some((other) => other.service === service && other.state !== "created"))
+    .map(({ id }) => id));
+};
+
+/** Removes those of the app's own project, before an `up` of it. */
+export const clearHalfMade = async (app: ComposeApp, exec: Execute) => {
+  const here = { cwd: "/", env: {} } as const;
+  const listed = await exec(
+    ["docker", "ps", "-a", "--no-trunc", "--filter", `label=com.docker.compose.project=${app.name}`, "--format", '{{.ID}}|{{.Label "com.docker.compose.service"}}|{{.State}}'],
+    { ...here, capture: true },
+  );
+  const left = listed.code === 0 ? halfMade(listed.stdout) : [];
+  if (left.length > 0) await exec(["docker", "rm", ...left], here);
+};
+
 export const composeRuntime = (exec: Execute) => typed<ComposeRuntime>({
   config: ({ app, appsDir, bundle, cwd, env }) => exec(config(app, appsDir, bundle), { cwd, env, capture: true }),
-  up: ({ app, appsDir, bundle, cwd, env }) => exec(up(app, appsDir, bundle), { cwd, env }),
+  up: async ({ app, appsDir, bundle, cwd, env }) => {
+    await clearHalfMade(app, exec);
+    return exec(up(app, appsDir, bundle), { cwd, env });
+  },
 });
 
 /**

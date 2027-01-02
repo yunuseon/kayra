@@ -2,7 +2,7 @@
 # =============================================================================
 # Finish playbook — what kayra runs on any server, last: after the playbook of
 # its kind and the server's own setup.yml, whose networks the backup's database
-# dumps join. The backup and the monitor where vars.yml asks for them, then
+# dumps join. The backup, the monitor and who may log in where vars.yml asks for them, then
 # which kayra set the server up, so only a setup that got this far records it.
 #
 # Usage: kayra setup <server>
@@ -24,4 +24,6 @@
       when: monitor is defined
       vars:
         monitor_page: "{{ server_kind == 'platform' }}"
+    - role: ssh-access
+      when: operators is defined
     - kayra-version

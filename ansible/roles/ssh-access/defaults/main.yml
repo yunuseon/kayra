@@ -1,0 +1,10 @@
+---
+# The user kayra logs in as, from the inventory.
+login_user: "{{ hostvars[inventory_hostname].ansible_user }}"
+# One line per key, the operator's name as its comment; an operator may have several.
+operator_lines: |-
+  {% for name, keys in operators.items() %}
+  {% for key in ([keys] if keys is string else keys) %}
+  {{ key.split()[:2] | join(' ') }} {{ name }}
+  {% endfor %}
+  {% endfor %}

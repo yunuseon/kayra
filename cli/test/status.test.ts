@@ -63,6 +63,7 @@ const probed = (recorded: Promise<Result<string, string>>, commits: { readonly s
         ? { kind: "answered", status: 200, ms: milliseconds(84) }
         : { kind: "bad-certificate", code: "DEPTH_ZERO_SELF_SIGNED_CERT" },
     ),
+  run: () => Promise.resolve(err("nothing runs for status")),
   read: async (inventory, paths) => {
     deepStrictEqual(paths, ["/opt/kayra/version", "/opt/kayra/setup-commit", "/opt/kayra/apps-commit"]);
     return inventory.host === "192.0.2.3" && inventory.port === "2222" ? map(await recorded, (version) => [version, commits.setup, commits.apps]) : err("asked the wrong server");

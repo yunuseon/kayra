@@ -6266,6 +6266,226 @@
         }
       }
     },
+    "/operations/access": {
+      "post": {
+        "summary": "Who can get in to each server: SSH keys, the keys secrets.yml opens with, staff logins; changing nothing.",
+        "operationId": "access",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "input": {
+                    "$schema": "https://json-schema.org/draft/2020-12/schema",
+                    "type": "object",
+                    "properties": {
+                      "server": {
+                        "type": "string",
+                        "minLength": 1,
+                        "description": "A server of the fleet (servers/<name>/)"
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  "options": {
+                    "$schema": "https://json-schema.org/draft/2020-12/schema",
+                    "type": "object",
+                    "properties": {
+                      "verbose": {
+                        "default": false,
+                        "type": "boolean"
+                      },
+                      "dryRun": {
+                        "default": false,
+                        "type": "boolean"
+                      },
+                      "columns": {
+                        "default": 120,
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 1000
+                      },
+                      "rows": {
+                        "default": 32,
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 1000
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  "confirm": {
+                    "type": "string",
+                    "description": "The real server's name, required before a change"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Who can get in to each server: SSH keys, the keys secrets.yml opens with, staff logins; changing nothing.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "onlyListed": {
+                      "type": "boolean"
+                    },
+                    "servers": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string"
+                          },
+                          "kind": {
+                            "type": "string"
+                          },
+                          "target": {
+                            "type": "string"
+                          },
+                          "result": {
+                            "type": "string",
+                            "enum": [
+                              "listed",
+                              "extra",
+                              "unknown"
+                            ]
+                          },
+                          "operatorsListed": {
+                            "type": "boolean"
+                          },
+                          "ssh": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "keys": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "account": {
+                                          "type": "string"
+                                        },
+                                        "fingerprint": {
+                                          "type": "string"
+                                        },
+                                        "comment": {
+                                          "type": "string"
+                                        },
+                                        "operator": {
+                                          "type": [
+                                            "string",
+                                            "null"
+                                          ]
+                                        }
+                                      },
+                                      "required": [
+                                        "account",
+                                        "fingerprint",
+                                        "comment",
+                                        "operator"
+                                      ],
+                                      "additionalProperties": false
+                                    }
+                                  },
+                                  "others": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "everyAccount": {
+                                    "type": "boolean"
+                                  }
+                                },
+                                "required": [
+                                  "keys",
+                                  "others",
+                                  "everyAccount"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "reason": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "secrets": {
+                            "anyOf": [
+                              {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "key": {
+                                      "type": "string"
+                                    },
+                                    "named": {
+                                      "type": "boolean"
+                                    }
+                                  },
+                                  "required": [
+                                    "key",
+                                    "named"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "staff": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "kind",
+                          "target",
+                          "result",
+                          "operatorsListed",
+                          "ssh",
+                          "reason",
+                          "secrets",
+                          "staff"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "onlyListed",
+                    "servers"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/operations/doctor": {
       "post": {
         "summary": "Check that this Mac can run every command on every server.",
@@ -8667,6 +8887,154 @@
         ],
         "additionalProperties": false
       },
+      "Access": {
+        "type": "object",
+        "properties": {
+          "onlyListed": {
+            "type": "boolean"
+          },
+          "servers": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "target": {
+                  "type": "string"
+                },
+                "result": {
+                  "type": "string",
+                  "enum": [
+                    "listed",
+                    "extra",
+                    "unknown"
+                  ]
+                },
+                "operatorsListed": {
+                  "type": "boolean"
+                },
+                "ssh": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "keys": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "account": {
+                                "type": "string"
+                              },
+                              "fingerprint": {
+                                "type": "string"
+                              },
+                              "comment": {
+                                "type": "string"
+                              },
+                              "operator": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "account",
+                              "fingerprint",
+                              "comment",
+                              "operator"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "others": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "everyAccount": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "keys",
+                        "others",
+                        "everyAccount"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "reason": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "secrets": {
+                  "anyOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "key": {
+                            "type": "string"
+                          },
+                          "named": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "key",
+                          "named"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "staff": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": [
+                "name",
+                "kind",
+                "target",
+                "result",
+                "operatorsListed",
+                "ssh",
+                "reason",
+                "secrets",
+                "staff"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "onlyListed",
+          "servers"
+        ],
+        "additionalProperties": false
+      },
       "Drift": {
         "type": "object",
         "properties": {
@@ -9048,6 +9416,7 @@
               "status",
               "validate",
               "drift",
+              "access",
               "doctor",
               "certs",
               "version"

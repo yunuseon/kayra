@@ -270,6 +270,30 @@
       "additionalProperties": {},
       "description": "The nightly restic backup: what, where to (SFTP), when, how long kept, the Postgres databases dumped first (each reached as host on network), and the monthly restore test. app_databases, on a platform server: a five-field cron spec, before schedule, at which the deployer dumps the databases its apps declare in app.yml, to be backed up too; without it none is."
     },
+    "operators": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9][\\w.@-]*$"
+      },
+      "additionalProperties": {
+        "anyOf": [
+          {
+            "type": "string",
+            "pattern": "^(ssh-(ed25519|rsa)|ecdsa-sha2-nistp(256|384|521)|sk-(ssh-ed25519|ecdsa-sha2-nistp256)@openssh\\.com) AAAA[A-Za-z0-9+/]+={0,3}( [^\\r\\n]*)?$"
+          },
+          {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^(ssh-(ed25519|rsa)|ecdsa-sha2-nistp(256|384|521)|sk-(ssh-ed25519|ecdsa-sha2-nistp256)@openssh\\.com) AAAA[A-Za-z0-9+/]+={0,3}( [^\\r\\n]*)?$"
+            }
+          }
+        ]
+      },
+      "description": "Who may log in over SSH: each operator's name with their public key, or a list of them. kayra setup makes the server's keys exactly these, and refuses a list without the key it logs in with. Unset, the keys stay as they are."
+    },
     "monitor": {
       "type": "object",
       "properties": {

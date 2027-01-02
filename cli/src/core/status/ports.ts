@@ -17,6 +17,8 @@ export type Network = {
   readonly get: (url: string) => Promise<Reach>;
   /** Files on a server, read over SSH as its inventory says: what each holds (nothing where there is no such file), or why SSH failed. */
   readonly read: (inventory: Inventory, paths: readonly RemotePath[]) => Promise<Result<readonly string[], string>>;
+  /** What a shell script prints on a server, or why SSH failed. */
+  readonly run: (inventory: Inventory, script: string) => Promise<Result<string, string>>;
 };
 
 /** What servers are compared with: origin's main, or this checkout's commit in a fleet without an origin. */

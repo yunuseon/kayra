@@ -250,6 +250,13 @@ export const operations = {
     kind: "query",
     input: z.strictObject({ server: server.optional() }),
   },
+  access: {
+    summary: "Who can get in to each server: SSH keys, the keys secrets.yml opens with, staff logins; changing nothing.",
+    scope: "fleet",
+    effect: "reads",
+    kind: "query",
+    input: z.strictObject({ server: server.optional() }),
+  },
   doctor: { summary: "Check that this Mac can run every command on every server.", scope: "fleet", effect: "reads", kind: "plan", input: z.strictObject({}) },
   certs: {
     summary: "mkcert certs for a domain and its subdomains (local dev, multipass).",

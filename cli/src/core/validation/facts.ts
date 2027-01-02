@@ -27,7 +27,7 @@ const ageRecipients = (value: unknown) =>
  * its path says it should be: they drift when a key is added to .sops.yaml
  * and `sops updatekeys` is not run.
  */
-const recipientsOf = (root: FleetRoot, server: Server, text: string) => {
+export const recipientsOf = (root: FleetRoot, server: Server, text: string) => {
   if (!isEncrypted(text)) return undefined;
   const path = relative(root, server.secrets.file);
   const rules: unknown = mapping(valuesOf(textAt(join(root, ".sops.yaml"))))?.["creation_rules"];

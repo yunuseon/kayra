@@ -54,6 +54,7 @@ const extra = (call: Invocation) => {
     case "status":
     case "validate":
     case "drift":
+    case "access":
     case "doctor":
     case "version":
       return [];

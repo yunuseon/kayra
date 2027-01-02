@@ -15,6 +15,8 @@ import { adopt, deploy, down, hosts, preview, provision, setup, up, verify } fro
 import { appBackups, appRestore, backupTest } from "../recipes/backup.ts";
 import { certsFor } from "../recipes/certs.ts";
 import { ssh } from "../recipes/ssh.ts";
+import { access } from "../access/look.ts";
+import type { Access } from "../access/model.ts";
 import { drift } from "../drift/compare.ts";
 import type { Report as DriftReport } from "../drift/model.ts";
 import { look, records } from "../status/look.ts";
@@ -89,6 +91,7 @@ const invocations = z.discriminatedUnion("name", [
   z.strictObject({ name: z.literal("status"), input: operations.status.input }),
   z.strictObject({ name: z.literal("validate"), input: operations.validate.input }),
   z.strictObject({ name: z.literal("drift"), input: operations.drift.input }),
+  z.strictObject({ name: z.literal("access"), input: operations.access.input }),
   z.strictObject({ name: z.literal("doctor"), input: operations.doctor.input }),
   z.strictObject({ name: z.literal("certs"), input: operations.certs.input }),
   z.strictObject({ name: z.literal("version"), input: operations.version.input }),
@@ -188,7 +191,7 @@ export const planOf = <N extends RecipeName>(ctx: Context, call: { readonly name
 export const hasPlan = (call: Invocation): call is RecipeCall => Object.hasOwn(plans, call.name);
 
 /** What each query answers. */
-export type Answers = { readonly "app.values": ValuesReport; readonly validate: readonly Report[]; readonly drift: readonly DriftReport[]; readonly version: KayraVersion; readonly "app.runs": string; readonly "app.releases": string; readonly "app.log": string };
+export type Answers = { readonly "app.values": ValuesReport; readonly validate: readonly Report[]; readonly drift: readonly DriftReport[]; readonly access: readonly Access[]; readonly version: KayraVersion; readonly "app.runs": string; readonly "app.releases": string; readonly "app.log": string };
 
 type Queries = { readonly [N in QueryName]: (ctx: Context, input: InputOf<N>) => Promise<Result<Answers[N], string>> };
 
@@ -237,6 +240,10 @@ const queries: Queries = {
   drift: async (ctx, input) => {
     const servers = chosen(ctx, input.server);
     return servers.ok ? ok(await drift(ctx.engine, servers.value, (server) => undeployed(ctx, server), ctx.signal)) : servers;
+  },
+  access: async (ctx, input) => {
+    const servers = chosen(ctx, input.server);
+    return servers.ok ? ok(await access(ctx.fleet.root, servers.value, ctx.network)) : servers;
   },
   version: (ctx) => Promise.resolve(ok(ctx.version)),
 };

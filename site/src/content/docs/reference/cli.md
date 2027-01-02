@@ -252,6 +252,7 @@ checkout not yet cloned there. A key `app.yml` does not declare is refused.
 | `kayra init [dir] [--server NAME] [--domain DOMAIN]` | Where there is no fleet yet: one with a local test server (Multipass; `lab`, `lab.test`), its secrets generated, this kayra pinned. Keeps a `package.json` that is there, adds to a `.gitignore`, and refuses a directory inside a fleet. Touches no server; see [getting started](../../start/getting-started/) |
 | `kayra status [--offline] [--json]` | Every server: where it is, whether its SSH answers, which kayra set it up, which merged changes it has not received and, on a platform server, its login. See below |
 | `kayra drift [server] [--json]` | Whether servers are still as the fleet says: OpenTofu's plan and the playbooks in check mode, every server at once, changing nothing. Exits 1 unless every server was compared and nothing differs. See below |
+| `kayra access [server] [--json]` | Who can get in: SSH keys, the keys `secrets.yml` opens with, staff logins, changing nothing. Exits 1 unless everybody is named by the fleet and everything was read. See below |
 | `kayra validate [server] [--json]` | The fleet beyond its schemas: secrets, read without their key (those the platform's login needs are there; unknown keys must be helpers `vars.yml` uses; encrypted to exactly the recipients `.sops.yaml` names), each app's `app.yml` against the fleet's values, and that each redirect leads to a host an app serves. Exits 1 on a problem |
 | `kayra doctor` | Check that this machine can run every command on every server: tools (`sops`, and `age-plugin-se` where a key lives in the Secure Enclave), each `age_key_file`, app repositories, home servers' SSH |
 | `kayra certs <domain> [subdomain…]` | mkcert certificates for local development |
@@ -348,6 +349,32 @@ box     custom    home     example.com               192.168.1.141    off       
   `service_completed_successfully`, is no difference, here or in `kayra plan`,
   though Compose would run it again.
 
+`kayra access` asks each server who can log in, and compares it with the fleet:
+
+```
+✓ atom  platform on hetzner
+    SSH      anna, ben as deploy
+    secrets  age1se1qf…
+    login    anna
+✗ gate  custom on hetzner
+    SSH      anna as deploy
+    SSH      ✗ old@laptop as deploy · SHA256:Zk3…: not an operator
+
+Not seen here: accounts at the hosting provider, the git forge and DNS, and the tokens they gave out.
+✗ 2 servers · 1 with someone the fleet does not name
+```
+
+- **SSH:** the keys of every account with a login shell, by the name `operators`
+  gives them, and whatever else sshd accepts (a password, a certificate, keys
+  from another place). Where the login has no passwordless sudo, as on many a
+  NAS, only its own keys can be read, and it says so.
+- **secrets:** the age keys `secrets.yml` is encrypted to; `✗` for one
+  `.sops.yaml` does not name.
+- **login:** who signs in to the platform's pages (`authelia_users`). No
+  secret is opened for it.
+- Without `operators` a server's keys are listed with no verdict, and the exit
+  status is 1: nothing says who should be there.
+
 `kayra validate` lists each server's checks under it: `✓` holds, `✗` a
 problem, with what to do about it on the line below, `·` not checked (a
 `secrets.yml` that is not YAML, an app not cloned yet). The last line sums it up:
@@ -363,8 +390,8 @@ problem, with what to do about it on the line below, `·` not checked (a
 
 ### `--json`
 
-`status`, `drift` and `validate` print one JSON document on stdout and nothing on
-stderr; `drift` and `validate` still exit 1 on a difference or a problem. kayra adds fields to these shapes; it renames or removes
+`status`, `drift`, `access` and `validate` print one JSON document on stdout and
+nothing on stderr; all but `status` still exit 1 as they do without it. kayra adds fields to these shapes; it renames or removes
 one only in a release that says so.
 
 ```json
@@ -393,6 +420,8 @@ one only in a release that says so.
 | `https` | `null` on a server that is not a platform |
 | `kayra` | `pin`: the kayra that runs, the one the fleet pins. `state`: `recorded` (`version`: the kayra that last set the server up), `unrecorded` (set up by a kayra from before servers recorded it), `unreadable` (`error`: SSH's reason, or what the file holds instead), `skipped` (SSH not open, no inventory, `--offline`) |
 | `waiting` | `state`: `known` (`changes`: each `commit` and `title`, newest first; `fetched`: whether `origin` answered), `unrecorded`, `unreadable` (`error`), `skipped` |
+
+`access` gives `onlyListed` and `servers`, each with `result` (`listed`, `extra`, `unknown`), `operatorsListed` (the fleet sets `operators`), `ssh` (`keys`, each with its `account`, `fingerprint`, `comment` and `operator` or `null`; `others`; `everyAccount`) or `null` with the `reason`, `secrets` (each `key`, and whether it is `named` in `.sops.yaml`) or `null`, and `staff`.
 
 `drift` gives `inStep` (every server compared, nothing differs) and `servers`, each with `result` (`same`, `differs`, `not-compared`), its `differences` (`what`, and `detail` or `null`), `undeployed` (`commit`, `title`) and, where it was not compared, the `reason`.
 
@@ -424,6 +453,7 @@ the whole run's the worst of what is under it. `hint` is what to do, or `null`.
 | Changed | Run |
 |---|---|
 | Host settings (`defaults.yml`, `vars.yml`, `secrets.yml`) | `kayra setup <server>` |
+| Who may log in over SSH (`operators`) | `kayra setup <server>`, then `kayra access <server>` |
 | App values (`apps/<app>.yml`, `apps/<app>.secrets.yml`), or an app's secrets, config or a new route host in `app.yml` | `kayra apps <server>` |
 | App code or compose files | nothing — push; the next deploy takes them from the commit |
 | A new kayra version in `package.json` | `npm ci`, then `kayra deploy <server>` per server — a new version may change the app role, which `setup` alone does not run |

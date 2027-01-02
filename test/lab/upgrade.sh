@@ -28,6 +28,8 @@
 #   5c the deployer killed in the middle of a deploy: it finishes it when it is
 #      back; 5d a full disk: the deploy is refused, what runs keeps running;
 #      5e a reboot: everything runs again
+#   5f operators: a second person is let in and removed again, a list without
+#      the key in use is refused, kayra access names a key added by hand
 #   6  webhooks: false with a short deploy_poll: verify sees no /hook, and a
 #      push nobody announces deploys by the poll alone
 #   7  the server's own setup.yml, with a role, a setting and a secret of the
@@ -611,6 +613,49 @@ for _ in $(seq 1 60); do [ "$(serves || true)" = roomy ] && break; sleep 3; done
 expect_serves roomy
 verified="$(kayra_cmd verify "$server" 2>&1)" || { printf '%s\n' "$verified" >> "$log"; die "kayra verify after the reboot"; }
 echo "✓ after a reboot everything runs again"
+
+# ── 5f: who may log in ──────────────────────────────────────────────────────
+step "5f operators: added, removed, and never locking out who runs it"
+own_key="$(sed -n 's/.*ansible_ssh_private_key_file=\([^ ]*\).*/\1/p' "servers/${server}/inventory.ini")"
+ssh-keygen -q -t ed25519 -N '' -C second@lab -f "${work}/second"
+public() { ssh-keygen -y -f "$1" | cut -d' ' -f1,2; }
+logs_in() { ssh -i "$1" -o IdentitiesOnly=yes -o IdentityAgent=none -o ControlPath=none -o BatchMode=yes -o ConnectTimeout=10 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null "deploy@${address}" true >> "$log" 2>&1; }
+cp "servers/${server}/vars.yml" "${work}/vars.before"
+operators() {
+    local each
+    { cat "${work}/vars.before"; echo "operators:"; for each in "$@"; do printf '  %s: %s\n' "${each%%=*}" "$(public "${each#*=}")"; done; } > "servers/${server}/vars.yml"
+}
+accessed() { kayra_cmd access "$server" --json 2>> "$log" > "${work}/access.json" && access_exit=0 || access_exit=$?; cat "${work}/access.json" >> "$log"; }
+logs_in "$own_key" || die "the lab's own key does not log in"
+! logs_in "${work}/second" || die "a key nobody added logs in"
+operators "lab=${own_key}" "second=${work}/second"
+upgrade setup
+logs_in "${work}/second" || die "an operator added to the list cannot log in"
+accessed
+[ "$access_exit" = 0 ] && jq -e '.onlyListed and ([.servers[0].ssh.keys[] | select(.account == "deploy") | .operator] | sort) == ["lab", "second"]' "${work}/access.json" > /dev/null ||
+    die "kayra access does not name the two operators: $(jq -c . "${work}/access.json")"
+operators "second=${work}/second"
+refused="$(kayra_cmd setup "$server" 2>&1)" && die "a list without the key in use was applied"
+printf '%s\n' "$refused" >> "$log"
+grep "would lock you out" <<< "$refused" > /dev/null || die "the refusal does not say why"
+logs_in "$own_key" || die "a refused list locked the lab out"
+operators "lab=${own_key}"
+upgrade setup
+! logs_in "${work}/second" || die "an operator removed from the list still logs in"
+multipass exec "$vm_name" -- sudo sh -c "echo '$(public "${work}/second") by-hand' > /home/deploy/.ssh/authorized_keys2 && chown deploy: /home/deploy/.ssh/authorized_keys2 && chmod 600 /home/deploy/.ssh/authorized_keys2" >> "$log" 2>&1
+logs_in "${work}/second" || die "the key added by hand does not log in: the test proves nothing"
+accessed
+[ "$access_exit" = 1 ] && jq -e '.servers[0].result == "extra" and any(.servers[0].ssh.keys[]; .operator == null and .comment == "by-hand")' "${work}/access.json" > /dev/null ||
+    die "kayra access misses a key added by hand: $(jq -c . "${work}/access.json")"
+upgrade setup
+! logs_in "${work}/second" || die "a key added by hand outlives kayra setup"
+accessed
+[ "$access_exit" = 0 ] || die "kayra access after the setup that removed it: $(jq -c . "${work}/access.json")"
+fleet_commit "who may log in"
+upgrade deploy
+drifted
+jq -e '.inStep' "${work}/drift.json" > /dev/null || die "kayra drift with operators set: $(jq -c .servers "${work}/drift.json")"
+echo "✓ operators get in and out with the list, and a list that would lock out its author is refused"
 
 # ── 6: a server that takes no webhooks ─────────────────────────────────────
 step "6  webhooks: false — no /hook, and the poll alone deploys a push"

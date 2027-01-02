@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { typed } from "../../lib/typed.ts";
-import { appNameSchema, domainSchema, databaseNameSchema, periodSchema, repoPathSchema, repoUrlSchema, routePathSchema, serviceNameSchema, subdomainSchema } from "./brand.ts";
+import { appNameSchema, domainSchema, databaseNameSchema, periodSchema, repoPathSchema, repoUrlSchema, routePathSchema, serviceNameSchema, sshPublicKeySchema, subdomainSchema } from "./brand.ts";
 import { serverTargets } from "./model.ts";
 
 /** The server kinds, each with its playbook (custom: the server's own setup.yml); settings say which kinds read them. */
@@ -89,6 +89,13 @@ export const settings: readonly Setting[] = [
       postgres: z.array(record({ name: text, host: text, user: text, database: text, network: text })).optional(),
     }),
     "The nightly restic backup: what, where to (SFTP), when, how long kept, the Postgres databases dumped first (each reached as host on network), and the monthly restore test. app_databases, on a platform server: a five-field cron spec, before schedule, at which the deployer dumps the databases its apps declare in app.yml, to be backed up too; without it none is.",
+  ),
+
+  setting(
+    "operators",
+    any,
+    z.record(z.string().regex(/^[A-Za-z0-9][\w.@-]*$/), z.union([sshPublicKeySchema, z.array(sshPublicKeySchema).min(1)])),
+    "Who may log in over SSH: each operator's name with their public key, or a list of them. kayra setup makes the server's keys exactly these, and refuses a list without the key it logs in with. Unset, the keys stay as they are.",
   ),
 
   // custom

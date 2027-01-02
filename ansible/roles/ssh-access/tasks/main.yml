@@ -1,0 +1,64 @@
+---
+# =============================================================================
+# ssh-access role — who may log in over SSH: exactly the fleet's `operators`
+# (names with their public keys), for the user kayra itself logs in as. A
+# server's key is otherwise set once, when it is created, so nobody would ever
+# be added or removed. Without operators the keys stay as they are.
+#
+# It refuses a list without the key this very run logs in with: applying it
+# would lock out whoever runs it.
+# =============================================================================
+
+# ssh says which key the server took, wherever it came from (a file, an agent).
+- name: Read which key this computer logs in with
+  ansible.builtin.command:
+    argv: "{{ ['ssh', '-v'] + options + identity + [login_user ~ '@' ~ login.ansible_host, 'true'] }}"
+  vars:
+    login: "{{ hostvars[inventory_hostname] }}"
+    options:
+      - -oBatchMode=yes
+      - -oControlPath=none
+      - -oStrictHostKeyChecking=no
+      - -oUserKnownHostsFile=/dev/null
+      - -oConnectTimeout=15
+      - "-p{{ login.ansible_port | default(22) }}"
+    identity: "{{ ['-i', login.ansible_ssh_private_key_file | expanduser] if login.ansible_ssh_private_key_file is defined else [] }}"
+  delegate_to: localhost
+  become: false
+  register: own_login
+  changed_when: false
+  check_mode: false
+
+- name: Read the fingerprints of the operators' keys
+  ansible.builtin.command:
+    cmd: ssh-keygen -l -f -
+    stdin: "{{ operator_lines }}"
+  delegate_to: localhost
+  become: false
+  register: operator_fingerprints
+  changed_when: false
+  check_mode: false
+
+- name: Check that the key in use stays
+  ansible.builtin.assert:
+    that:
+      - own_key | length > 0
+      - own_key in operator_fingerprints.stdout
+    fail_msg: >-
+      The key this computer logs in with ({{ own_key | default('not known', true) }}) is not in operators:
+      applying the list would lock you out. Add your public key, or run this from the computer of someone listed.
+    quiet: true
+  vars:
+    own_key: "{{ own_login.stderr | regex_findall('Server accepts key: .*(SHA256:[A-Za-z0-9+/]+)') | last | default('') }}"
+
+- name: Let in the operators and nobody else
+  ansible.posix.authorized_key:
+    user: "{{ login_user }}"
+    key: "{{ operator_lines }}"
+    exclusive: true
+
+# sshd reads this second file too, unless told otherwise.
+- name: Remove the second list of keys
+  ansible.builtin.file:
+    path: "~{{ login_user }}/.ssh/authorized_keys2"
+    state: absent

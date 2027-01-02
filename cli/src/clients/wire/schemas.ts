@@ -5,6 +5,7 @@ import { serverKinds } from "../../core/fleet/settings.ts";
 import { serverTargets } from "../../core/fleet/model.ts";
 import { parts } from "../../core/plan/model.ts";
 import { stopReasons } from "../../core/interpreter/progress.ts";
+import { accessKinds } from "../../core/access/model.ts";
 import { comparedKinds } from "../../core/drift/model.ts";
 import { machineStates, reachStates, runningStates, waitingStates } from "../../core/status/model.ts";
 import { tones } from "../../core/text/spans.ts";
@@ -66,6 +67,11 @@ export const schemas = {
     waiting: z.object({ state: z.enum(waitingStates), changes: z.array(z.object({ commit: z.string(), title: z.string() })), fetched: z.boolean().nullable(), error: z.string().nullable() }),
   })) }),
   Validation: z.object({ result: verdict, problems: z.number().int(), unchecked: z.number().int(), servers: z.array(z.object({ name: z.string(), kind: z.string(), target: z.string(), result: verdict, findings: z.array(z.object({ result: verdict, text: z.string(), hint: z.string().nullable() })) })) }),
+  Access: z.object({ onlyListed: z.boolean(), servers: z.array(z.object({
+    name: z.string(), kind: z.string(), target: z.string(), result: z.enum(accessKinds), operatorsListed: z.boolean(),
+    ssh: z.object({ keys: z.array(z.object({ account: z.string(), fingerprint: z.string(), comment: z.string(), operator: z.string().nullable() })), others: z.array(z.string()), everyAccount: z.boolean() }).nullable(),
+    reason: z.string().nullable(), secrets: z.array(z.object({ key: z.string(), named: z.boolean() })).nullable(), staff: z.array(z.string()),
+  })) }),
   Drift: z.object({ inStep: z.boolean(), servers: z.array(z.object({ name: z.string(), kind: z.string(), target: z.string(), result: z.enum(comparedKinds), differences: z.array(z.object({ what: z.string(), detail: z.string().nullable() })), undeployed: z.array(z.object({ commit: z.string(), title: z.string() })), reason: z.string().nullable() })) }),
   AppValues: valuesReportSchema,
   AppRuns: runsSchema, AppReleases: releasesSchema,
@@ -74,5 +80,5 @@ export const schemas = {
 
 export const querySchemas = {
   "app.values": schemas.AppValues,
-  validate: schemas.Validation, drift: schemas.Drift, version: z.string(), "app.runs": schemas.AppRuns, "app.releases": schemas.AppReleases, "app.log": z.string(),
+  validate: schemas.Validation, drift: schemas.Drift, access: schemas.Access, version: z.string(), "app.runs": schemas.AppRuns, "app.releases": schemas.AppReleases, "app.log": z.string(),
 } satisfies Readonly<Record<QueryName, z.ZodType>>;

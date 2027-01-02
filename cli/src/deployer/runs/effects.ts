@@ -5,7 +5,7 @@ import { all, err, ok } from "../../lib/result.ts";
 import type { App } from "../app.ts";
 import type { Owner, RunId } from "../brand.ts";
 import { builderPrepare, builderResolve } from "../build/client.ts";
-import { appFiles, appLogs, composeRuntime, copyFile, copyLogs, downCopy, imagesFile, policy, routesFile, upCopy, upShared, type Execute } from "../build/compose.ts";
+import { appFiles, appLogs, clearHalfMade, composeRuntime, copyFile, copyLogs, downCopy, imagesFile, policy, routesFile, upCopy, upShared, type Execute } from "../build/compose.ts";
 import { candidateHeader, containerFormat, copyHeader, liveCopy, parseAppContainers } from "../build/blue-green.ts";
 import { forge } from "../forges/forge.ts";
 import { forgeRepo } from "../../lib/forge-repo.ts";
@@ -76,7 +76,10 @@ export const copyEffects = (s: Settings, log: (line: string) => void, leaseFd?: 
       writeFileSync(join(cwd, copyFile), content, { mode: 0o600 });
       return Promise.resolve();
     },
-    startShared: ({ app, appsDir, bundle, cwd, env }, services) => exec(upShared(app, appsDir, bundle, services), { cwd, env }),
+    startShared: async ({ app, appsDir, bundle, cwd, env }, services) => {
+      await clearHalfMade(app, exec);
+      return exec(upShared(app, appsDir, bundle, services), { cwd, env });
+    },
     startCopy: ({ app, appsDir, cwd, env }, color, services) => exec(upCopy(app, appsDir, color, services), { cwd, env }),
     logs: (app, color) => exec(copyLogs(app, color), here),
     removeCopy: (app, color) => exec(downCopy(app, color), here),

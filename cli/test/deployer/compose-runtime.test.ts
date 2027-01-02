@@ -1,6 +1,6 @@
 import { deepStrictEqual, rejects, strictEqual } from "node:assert/strict";
 import { test } from "node:test";
-import { composeProjectRunning, composeRuntime, observeComposeProject } from "../../src/deployer/build/compose.ts";
+import { composeProjectRunning, composeRuntime, halfMade, observeComposeProject } from "../../src/deployer/build/compose.ts";
 
 const request = {
   app: { name: "shop" },
@@ -22,11 +22,28 @@ test("Compose adapter renders and captures the admitted configuration", async ()
 
 test("Compose adapter starts the same app files with platform routes", async () => {
   const runtime = composeRuntime((argv, options) => {
+    if (argv[1] === "ps") return Promise.resolve({ code: 0, stdout: "" });
     deepStrictEqual(argv, [...project, "-f", "routes.yml", "up", "-d", "--wait", "--wait-timeout", "180", "--remove-orphans"]);
     deepStrictEqual(options, { cwd: "/tmp/run", env: { DATABASE_PASSWORD: "secret" } });
     return Promise.resolve({ code: 1, stdout: "failed" });
   });
   deepStrictEqual(await runtime.up(request), { code: 1, stdout: "failed" });
+});
+
+test("a container a killed Compose never started is removed before the next up, where the one it was to replace is still there", async () => {
+  deepStrictEqual(halfMade("old|web|running\nnew|web|created\ndb1|db|running\n"), ["new"]);
+  deepStrictEqual(halfMade("old|web|exited\nnew|web|created\n"), ["new"]);
+  deepStrictEqual(halfMade("new|web|created\ndb1|db|running\n"), [], "alone, up starts it");
+  deepStrictEqual(halfMade(""), []);
+  // eslint-disable-next-line functional/prefer-immutable-types -- what the fake Docker was asked
+  const asked: string[] = [];
+  const runtime = composeRuntime((argv) => {
+    // eslint-disable-next-line functional/immutable-data -- what the fake Docker was asked
+    asked.push(argv.slice(1, 3).join(" "));
+    return Promise.resolve({ code: 0, stdout: argv[1] === "ps" ? "old|web|running\nnew|web|created\n" : "" });
+  });
+  await runtime.up(request);
+  deepStrictEqual(asked, ["ps -a", "rm new", "compose -p"]);
 });
 
 test("Compose restart observation treats running and restarting containers as present", async () => {

@@ -1,0 +1,11 @@
+{"argv":["bash","<kayra>/scripts/local/require-latest-state.sh","<fleet>/servers/shop-prod/terraform"]}
+{"argv":["ansible-galaxy","collection","install","-r","<kayra>/ansible/requirements.yml"],"env":{}}
+{"argv":["tofu","-chdir=<fleet>/servers/shop-prod/terraform","init","-input=false"]}
+{"argv":["tofu","-chdir=<fleet>/servers/shop-prod/terraform","plan","-input=false","-lock=false","-json"]}
+{"argv":["ansible-playbook","-i","<fleet>/servers/shop-prod/inventory.ini","<kayra>/ansible/playbooks/platform.yml","-e","server=shop-prod","-e","server_dir=<fleet>/servers/shop-prod","-e","domain=shop.example.com","-e","target=hetzner","--check","--diff"],"env":{"ANSIBLE_CONFIG":"<kayra>/ansible/ansible.cfg"}}
+{"argv":["ansible-playbook","-i","<fleet>/servers/shop-prod/inventory.ini","<kayra>/ansible/playbooks/finish.yml","-e","server=shop-prod","-e","server_dir=<fleet>/servers/shop-prod","-e","domain=shop.example.com","-e","target=hetzner","-e","server_kind=platform","-e","kayra_version=<version>","-e","kayra_dir=/opt/kayra","--check","--diff"],"env":{"ANSIBLE_CONFIG":"<kayra>/ansible/ansible.cfg"}}
+--- stdout
+✓ shop-prod  platform on hetzner
+
+✓ 1 server · no differences
+--- exit 0

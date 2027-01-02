@@ -75,6 +75,8 @@ export const fromCommand = (command: Exclude<Command, { readonly name: "serve" |
       return typed<Asked>({ invocation: { name: "status", input: { offline: command.offline } }, json: command.json });
     case "validate":
       return typed<Asked>({ invocation: { name: "validate", input: command.server === undefined ? {} : { server: command.server } }, json: command.json });
+    case "drift":
+      return typed<Asked>({ invocation: { name: "drift", input: command.server === undefined ? {} : { server: command.server } }, json: command.json });
     case "doctor":
       return plainly({ name: "doctor", input: {} });
     case "certs":
@@ -122,6 +124,7 @@ export const reaches = {
   job: ["job", "SERVER", "gc"],
   status: ["status"],
   validate: ["validate"],
+  drift: ["drift"],
   doctor: ["doctor"],
   certs: ["certs", "shop.test", "www"],
   // Optique's own: `kayra version`, `kayra --version`.

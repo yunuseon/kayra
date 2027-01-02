@@ -44,14 +44,14 @@ const running = (read: Result<string, string>) => {
 
 type Records = { readonly version: string; readonly setup: string; readonly apps: string };
 
-/** What kayra recorded on the server, once SSH answered: its files, in one login, as the inventory says; undefined where nothing was asked. */
-const recorded = async (server: Server, network: Network, ssh: Reach) =>
-  ssh.kind === "open" && server.inventory !== undefined
-    ? map(
+/** What kayra recorded on the server: its files, in one login, as the inventory says; undefined without one. */
+export const records = async (server: Server, network: Network) =>
+  server.inventory === undefined
+    ? undefined
+    : map(
         await network.read(server.inventory, [server.versionFile, server.commitFiles.setup, server.commitFiles.apps]),
         ([version = "", setup = "", apps = ""]) => typed<Records>({ version, setup, apps }),
-      )
-    : undefined;
+      );
 
 const at =
   (index: number, change: Partial<Look>) =>
@@ -66,11 +66,11 @@ const probes = (server: Server, index: number, machine: Promise<Machine>, networ
   const ssh = machine.then((found) =>
     found.kind === "found" && found.address !== undefined ? network.connect(found.address, sshPort(server)) : skipped,
   );
-  const records = ssh.then((answer) => recorded(server, network, answer));
+  const recorded = ssh.then((answer) => (answer.kind === "open" ? records(server, network) : undefined));
   return typed<Watched["updates"]>([
     ssh.then((answer) => at(index, { ssh: answer })),
-    records.then((read) => at(index, { kayra: read === undefined ? notAsked : running(map(read, ({ version }) => version)) })),
-    records.then(async (read) => at(index, { waiting: read === undefined ? notAsked : await waitingOf(server, read, history, base) })),
+    recorded.then((read) => at(index, { kayra: read === undefined ? notAsked : running(map(read, ({ version }) => version)) })),
+    recorded.then(async (read) => at(index, { waiting: read === undefined ? notAsked : await waitingOf(server, read, history, base) })),
     ...(server.kind === "platform" ? [network.get(`${authUrl(server)}api/health`).then((answer) => at(index, { https: answer }))] : []),
   ]);
 };

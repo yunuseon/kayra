@@ -9,6 +9,9 @@ import { fromCommand } from "./clients/cli/invocation.ts";
 import { parser, runOptions } from "./clients/cli/parser.ts";
 import { verbose } from "./core/recipes/steps.ts";
 import { opentofu } from "./core/adapters/opentofu.ts";
+import { driftView } from "./clients/cli/drift.ts";
+import { driftJson } from "./clients/wire/drift.ts";
+import { inStep } from "./core/drift/model.ts";
 import { statusJson } from "./clients/wire/status.ts";
 import { statusView } from "./clients/cli/status.ts";
 import type { Look } from "./core/status/model.ts";
@@ -169,6 +172,21 @@ if (args.command.name === "mcp") {
           values.value.config.forEach((each) => { io.out(`config  ${each.key}: ${each.state}`); });
           values.value.secrets.forEach((each) => { io.out(`secret  ${each.key}: ${each.state}`); });
           if (values.value.hint !== null) io.out(values.value.hint);
+        }
+        break;
+      }
+      case "drift": {
+        const interrupt = new AbortController();
+        // The programs at work are in groups of their own: Ctrl-C reaches them only through the signal.
+        process.once("SIGINT", () => { interrupt.abort(); });
+        if (!json) io.err([muted(`comparing ${target?.name ?? "every server"} with the fleet, a minute or two`)]);
+        const reports = await query({ ...context, signal: interrupt.signal }, "drift", call.input);
+        input.close();
+        if (!reports.ok) fail(reports.error);
+        else {
+          (json ? [JSON.stringify(driftJson(reports.value), null, 2)] : driftView(reports.value)).forEach(io.out);
+          // eslint-disable-next-line functional/immutable-data -- the exit status; process.exit() could cut piped output short
+          process.exitCode = interrupt.signal.aborted ? 130 : inStep(reports.value) ? 0 : 1;
         }
         break;
       }

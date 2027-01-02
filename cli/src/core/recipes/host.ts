@@ -119,6 +119,25 @@ export const preview = (engine: Engine, server: Server) =>
         ]),
   ]));
 
+/** What must hold before a comparison: the server answers and is provisioned, and this checkout has its newest state. */
+export const beforeComparison = (engine: Engine, server: Server) =>
+  flatMap(withLogin(server), () =>
+    server.inventory === undefined
+      ? err(`not provisioned yet (no inventory.ini): kayra provision ${server.name}`)
+      : ok<Plan>([...reachable(engine, server), ...(server.hasTerraform ? [latestState(engine, server)] : []), inInventory(server), collections(engine, {})]));
+
+/** The preview for a program to read: OpenTofu's plan as JSON, the playbooks in check mode. */
+export const comparison = (engine: Engine, server: Server) =>
+  typed<Plan>([
+    ...(server.hasTerraform
+      ? [
+          withVariables(run("OpenTofu init", ["tofu", terraform(server), "init", "-input=false"]), server),
+          withVariables(run("OpenTofu plan", ["tofu", terraform(server), "plan", "-input=false", "-lock=false", "-json"]), server),
+        ]
+      : []),
+    ...hostPlaybooks(engine, server, ["--check", "--diff"]),
+  ]);
+
 export const hosts = (engine: Engine, server: Server) =>
   ok<Plan>(
     partOf(

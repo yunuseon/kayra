@@ -23,6 +23,7 @@
 #   5  kayra app rollback to the first release after the upgrade; the
 #      registry GC; kayra verify
 #   5a kayra status names the merged change the server lacks, and only that;
+#      kayra drift finds nothing, then what was changed by hand, then nothing again;
 #   5b two images whose files are alike in path, size and time: each gets its own;
 #   5c the deployer killed in the middle of a deploy: it finishes it when it is
 #      back; 5d a full disk: the deploy is refused, what runs keeps running;
@@ -192,7 +193,8 @@ cd "$fleet"
 # ── Waiting on runs, and asking the app what it serves ──────────────────────
 # The deployer's ctl as text, which every kayra the lab runs has: what `kayra app …` draws from it may change.
 ctl() { kayra_cmd ssh "$server" -- cd /opt/platform '&&' docker compose exec -T deployer kayra-deployer ctl "$@"; }
-newest_run() { ctl runs sample 2>/dev/null | head -1; }
+# Whatever reads kayra's output here reads all of it: a reader that leaves early (head, grep -q) fails kayra's write, and with pipefail the lab.
+newest_run() { ctl runs sample 2>/dev/null | sed -n 1p; }
 # Waits for a run newer than $1 to end; prints its line (id state sha why what).
 await_run() {
     local before="$1" line
@@ -381,7 +383,7 @@ push_hook
 run="$(await_run "$before")"
 [ "$(state_of "$run")" = success ] || die "the v3 deploy: ${run}"
 expect_serves v3
-kayra_cmd app runs "$server" sample | grep -q "^  STATE  *COMMIT" || die "kayra app runs prints the deployer's answer undrawn"
+kayra_cmd app runs "$server" sample | grep "^  STATE  *COMMIT" > /dev/null || die "kayra app runs prints the deployer's answer undrawn"
 echo "✓ kayra app runs draws the runs"
 before="$run"
 deployed="$(kayra_cmd app deploy "$server" sample 2>&1)" || { printf '%s\n' "$deployed" >> "$log"; die "kayra app deploy did not end in success"; }
@@ -391,7 +393,7 @@ grep -q "https://www.${domain}/" <<< "$deployed" || die "kayra app deploy does n
 echo "✓ kayra app deploy follows its run to the end: what it deployed, and where"
 run="$(await_run "$before")"
 [ "$(state_of "$run")" = success ] || die "deploying v3 again: ${run}"
-kayra_cmd app logs "$server" sample | grep -q "CACHED localhost:5000/sample/web" || die "deploying the same commit again rebuilt the image"
+kayra_cmd app logs "$server" sample | grep "CACHED localhost:5000/sample/web" > /dev/null || die "deploying the same commit again rebuilt the image"
 echo "✓ the same commit again: CACHED"
 runs="$(multipass exec "$vm_name" -- sudo docker inspect -f '{{.Config.Image}}' sample-web-1)"
 [[ "$runs" =~ ^localhost:5000/sample/web:[0-9a-f]{12}@sha256:[0-9a-f]{64}$ ]] || die "the app's image is not named by its digest: ${runs}"
@@ -403,7 +405,7 @@ verified="$(kayra_cmd verify "$server" 2>&1)" && die "verify passes while anothe
 grep -q "stray runs another image than the live release's" <<< "$verified" || die "verify does not name the container with another image: ${verified}"
 multipass exec "$vm_name" -- sudo docker rm -f stray >> "$log" 2>&1
 echo "✓ verify names a container that runs another image"
-kayra_cmd app logs "$server" sample | grep -q "ready  https://www.${domain}/  " || die "the deploy did not ask its route through Traefik"
+kayra_cmd app logs "$server" sample | grep "ready  https://www.${domain}/  " > /dev/null || die "the deploy did not ask its route through Traefik"
 echo "✓ readiness: www.${domain} answered through Traefik"
 
 step "3a  an app that was stopped comes back when the deployer restarts"
@@ -439,10 +441,10 @@ before="$run"
 push_hook
 run="$(await_run "$before")"
 [ "$(state_of "$run")" = failure ] || die "the refused commit deployed: ${run}"
-kayra_cmd app logs "$server" sample | grep -q "bind mount /etc -> /host-etc" || die "the refusal does not name the bind mount"
+kayra_cmd app logs "$server" sample | grep "bind mount /etc -> /host-etc" > /dev/null || die "the refusal does not name the bind mount"
 echo "✓ refused: bind mount /etc -> /host-etc"
 expect_serves v3
-kayra_cmd app rollback "$server" sample | grep -q " live$" || die "a refused commit replaced nothing, yet no release is called live"
+kayra_cmd app rollback "$server" sample | grep " live$" > /dev/null || die "a refused commit replaced nothing, yet no release is called live"
 
 v3="$(git -C "$repo" rev-parse HEAD~1)"
 # A release that replaced v3 and did not come up: the run fails, v3 runs again by itself and is the live one.
@@ -453,7 +455,7 @@ expect_return() {
     run="$(await_run "$before")"
     [ "$(state_of "$run")" = failure ] || die "${why}: the run did not fail: ${run}"
     expect_serves v3
-    kayra_cmd app rollback "$server" sample | grep -q "${v3:0:7} .* live$" || die "${why}: the release that runs again is not called live"
+    kayra_cmd app rollback "$server" sample | grep "${v3:0:7} .* live$" > /dev/null || die "${why}: the release that runs again is not called live"
     shown="$(kayra_cmd app logs "$server" sample)" || die "${why}: kayra app logs"
     grep -q "${v3:0:7}, the last good release, runs again" <<< "$shown" || die "${why}: the log does not say what runs now"
     grep -q "The last lines of its containers" <<< "$shown" || die "${why}: the log does not show the failed containers"
@@ -473,8 +475,8 @@ yq -i 'del(.routes[0].check)' "${repo}/app.yml"
 
 # ── 5: rollback, GC, verify ─────────────────────────────────────────────────
 step "5  rollback to v2, the registry GC, kayra verify"
-ctl rollback sample | grep -q "^  ${v2}" || die "the deployer does not list v2 (${v2}) as an earlier release"
-kayra_cmd app rollback "$server" sample | grep -q " live$" || die "kayra app rollback prints the releases undrawn"
+ctl rollback sample | grep "^  ${v2}" > /dev/null || die "the deployer does not list v2 (${v2}) as an earlier release"
+kayra_cmd app rollback "$server" sample | grep " live$" > /dev/null || die "kayra app rollback prints the releases undrawn"
 echo "✓ kayra app rollback draws the releases"
 before="$run"
 kayra_cmd app rollback "$server" sample "$v2" >> "$log" 2>&1
@@ -483,14 +485,14 @@ run="$(await_run "$before")"
 expect_serves v2
 kayra_cmd job "$server" gc >> "$log" 2>&1
 for _ in $(seq 1 12); do
-    kayra_cmd app logs "$server" gc 2>/dev/null | grep -q "Disk: .* free" && break
+    kayra_cmd app logs "$server" gc 2>/dev/null | grep "Disk: .* free" > /dev/null && break
     sleep 5
 done
-kayra_cmd app logs "$server" gc | grep -q "Disk: .* free" || die "the registry GC did not run through"
+kayra_cmd app logs "$server" gc | grep "Disk: .* free" > /dev/null || die "the registry GC did not run through"
 echo "✓ the registry GC ran"
 kayra_cmd job "$server" expiry >> "$log" 2>&1
 for _ in $(seq 1 12); do
-    kayra_cmd app logs "$server" expiry 2>/dev/null | grep -q "the certificate of www.* runs out on" && break
+    kayra_cmd app logs "$server" expiry 2>/dev/null | grep "the certificate of www.* runs out on" > /dev/null && break
     sleep 5
 done
 kayra_cmd app logs "$server" expiry | grep "the certificate of www.* runs out on" || die "the expiry job did not read the app's certificate"
@@ -508,6 +510,17 @@ echo "not for this server" > README.md
 fleet_commit "a change for no server"
 [ "$(waiting)" = '["known",["a setting, merged"]]' ] || die "kayra status does not name the one merged change: $(waiting)"
 echo "✓ kayra status names the merged change the server lacks, and only that"
+drifted() { kayra_cmd drift "$server" --json 2>> "$log" > "${work}/drift.json" || true; cat "${work}/drift.json" >> "$log"; }
+drifted
+jq -e '.inStep' "${work}/drift.json" > /dev/null || die "kayra drift on a server nobody touched: $(jq -c .servers "${work}/drift.json")"
+multipass exec "$vm_name" -- sudo sh -c 'echo "# by hand" >> /opt/platform/traefik/traefik.yml && cd /opt/platform && docker compose stop -t 2 registry' >> "$log" 2>&1
+drifted
+jq -e '.inStep == false and (.servers[0] | .result == "differs" and (.undeployed | map(.title)) == ["a setting, merged"] and any(.differences[]; .detail // "" | test("traefik.yml")) and any(.differences[]; .detail // "" | test("registry")))' "${work}/drift.json" > /dev/null ||
+    die "kayra drift does not name what was changed by hand: $(jq -c .servers "${work}/drift.json")"
+upgrade deploy
+drifted
+jq -e '.inStep' "${work}/drift.json" > /dev/null || die "kayra drift after the deploy that undid it: $(jq -c .servers "${work}/drift.json")"
+echo "✓ kayra drift names a changed file and a stopped container; a deploy puts both right"
 
 # ── 5b: two directories whose files only differ in content ──────────────────
 step "5b an image is built from its own directory's files"
@@ -578,7 +591,7 @@ before="$run"
 push_hook
 run="$(await_run "$before")"
 [ "$(state_of "$run")" = failure ] || die "a deploy on a full disk: ${run}"
-kayra_cmd app logs "$server" sample | grep -q "the server's disk is full" || die "the run does not say the disk is full"
+kayra_cmd app logs "$server" sample | grep "the server's disk is full" > /dev/null || die "the run does not say the disk is full"
 expect_serves killed
 # Not a byte left, and the deployer starts: it must come up and leave what runs alone.
 on_vm sh -c 'dd if=/dev/zero of=/var/lab-fill-rest bs=1M 2>/dev/null || true; docker restart platform-deployer-1 >/dev/null'

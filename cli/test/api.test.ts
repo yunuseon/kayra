@@ -142,7 +142,7 @@ const samples = {
   init: { dir: "new" }, "app.init": { dir: "app" }, "app.check": { dir: "app" }, "app.purge": { server: "lab", app: "shop" }, "app.runs": { server: "lab", app: "shop" }, "app.log": { server: "lab", app: "shop" }, "app.releases": { server: "lab", app: "shop" },
   "app.deploy": { server: "lab", app: "shop" }, "app.rollback": { server: "lab", app: "shop", sha: "0123abc" }, job: { server: "lab", job: "gc" },
   "app.backups": { server: "lab", app: "shop" }, "app.restore": { server: "lab", app: "shop", snapshot: "latest" },
-  certs: { domain: "fixture.test" }, doctor: {}, validate: {}, status: { offline: true }, version: {},
+  certs: { domain: "fixture.test" }, doctor: {}, validate: {}, drift: { server: "lab" }, status: { offline: true }, version: {},
 } satisfies Readonly<Record<OperationName, unknown>>;
 
 test("every catalog operation is previewed or queried over HTTP; unknown operations and invalid inputs are refused", async (t) => {

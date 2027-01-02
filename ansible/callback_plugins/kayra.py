@@ -3,6 +3,11 @@
 # says, and a recap. ok and skipped tasks are counted, not listed. On a
 # terminal the task at work is one line, redrawn with a spinner and its time.
 #
+# In check mode a finished run-once container (what another waits for with
+# service_completed_successfully) that Compose would start again is no change:
+# it would be one on every preview. With KAYRA_CHANGES set, each change is also
+# a line of JSON in that file, which kayra drift reads.
+#
 # ANSIBLE_STDOUT_CALLBACK=default brings back Ansible's own output.
 from __future__ import annotations
 
@@ -18,6 +23,7 @@ DOCUMENTATION = """
       - result_format_callback
 """
 
+import json
 import os
 import re
 import shutil
@@ -26,6 +32,7 @@ import threading
 import time
 
 from ansible import constants as C
+from ansible import context
 from ansible.playbook.task_include import TaskInclude
 from ansible.plugins.callback import CallbackBase
 from ansible.utils import color
@@ -76,6 +83,34 @@ def title(task, handler=False):
     return "handler › " + name if handler else name
 
 
+def compose_starts(res):
+    """The containers a Compose task would act on, without the finished run-once ones; None for any other task."""
+    actions, containers = res.get("actions"), res.get("containers")
+    if not isinstance(actions, list) or not isinstance(containers, list) or not actions:
+        return None
+    awaited = set()
+    for container in containers:
+        labels = container.get("Labels")
+        for needed in (labels.get("com.docker.compose.depends_on") or "").split(",") if isinstance(labels, dict) else ():
+            service, _, condition = needed.partition(":")
+            if condition.startswith("service_completed_successfully"):
+                awaited.add(service)
+    finished = {c.get("Name") for c in containers if c.get("Service") in awaited and c.get("State") == "exited" and c.get("ExitCode") == 0}
+    return [a for a in actions if not (a.get("what") == "container" and a.get("status") == "Starting" and a.get("id") in finished)]
+
+
+def where(res):
+    """What a change is about: the containers and what happens to them, or the file."""
+    acts = compose_starts(res)
+    if acts:
+        return ", ".join("%s: %s" % (a.get("id"), a.get("status")) for a in acts)
+    diffs = res.get("diff")
+    # A preview of copy and template names the file only there, and not one that is missing.
+    headers = [d.get("before_header") for d in (diffs if isinstance(diffs, list) else [diffs]) if isinstance(d, dict)]
+    path = next((p for p in [res.get("path"), res.get("dest")] + headers if isinstance(p, str) and p), "")
+    return path.partition(" (")[0]
+
+
 class CallbackModule(CallbackBase):
     CALLBACK_VERSION = 2.0
     CALLBACK_TYPE = "stdout"
@@ -94,6 +129,8 @@ class CallbackModule(CallbackBase):
         self._drawn = False
         self._shown = set()
         self._handlers = set()
+        self._reruns = {}
+        self._changes = os.environ.get("KAYRA_CHANGES")
         self._root = os.getcwd()
         self._done = threading.Event()
         if self._live:
@@ -179,12 +216,19 @@ class CallbackModule(CallbackBase):
         if path:
             self._say(DETAIL + paint("muted", "at " + os.path.relpath(path, self._root)))
 
-    def _changed(self, result, label=""):
+    def _rerun(self, res):
+        return bool(context.CLIARGS.get("check")) and compose_starts(res) == []
+
+    def _changed(self, result, label="", res=None):
         key = (result.task._uuid, result.host.get_name(), label)
         if key in self._shown:
             return
         self._shown.add(key)
         self._headline("~", "warn", self._name(result) + (" · %s" % label if label else ""))
+        # A handler follows from the change that notified it.
+        if self._changes and result.task._uuid not in self._handlers:
+            with open(self._changes, "a", encoding="utf-8") as changes:
+                changes.write(json.dumps({"task": self._name(result), "label": label, "detail": where(res or {})}) + "\n")
 
     def _name(self, result):
         return title(result.task, handler=result.task._uuid in self._handlers)
@@ -231,13 +275,19 @@ class CallbackModule(CallbackBase):
             for line in text.rstrip().splitlines():
                 self._say(DETAIL + line)
             return
-        if res.get("changed") and not (result.task.loop and "results" in res):
-            self._changed(result)
+        if not res.get("changed"):
+            return
+        items = res["results"] if result.task.loop and "results" in res else [res]
+        if all(self._rerun(item) for item in items if item.get("changed")):
+            host = result.host.get_name()
+            self._reruns[host] = self._reruns.get(host, 0) + 1
+        elif items == [res]:
+            self._changed(result, res=res)
 
     def v2_runner_item_on_ok(self, result):
         self._handle_warnings_and_exception(result)
-        if result.result.get("changed"):
-            self._changed(result, str(self._get_item_label(result.result)))
+        if result.result.get("changed") and not self._rerun(result.result):
+            self._changed(result, str(self._get_item_label(result.result)), result.result)
 
     def v2_on_file_diff(self, result):
         res = result.result
@@ -247,7 +297,7 @@ class CallbackModule(CallbackBase):
                 diff = self._get_diff(item["diff"])
                 if diff:
                     label = str(self._get_item_label(item)) if result.task.loop else ""
-                    self._changed(result, label)
+                    self._changed(result, label, item)
                     for line in diff_lines(diff):
                         self._say(DETAIL + line)
 
@@ -292,6 +342,7 @@ class CallbackModule(CallbackBase):
         hosts = sorted(stats.processed.keys())
         for host in hosts:
             counts = stats.summarize(host)
+            counts["changed"] -= self._reruns.get(host, 0)
             parts = [paint("muted", "%d ok" % counts["ok"]), paint("warn" if counts["changed"] else "muted", "%d changed" % counts["changed"])]
             parts += [paint("muted", "%d %s" % (counts[key], word)) for key, word in (("skipped", "skipped"), ("rescued", "rescued"), ("ignored", "ignored")) if counts[key]]
             parts += [paint("bad", "%d %s" % (counts[key], word)) for key, word in (("failures", "failed"), ("unreachable", "unreachable")) if counts[key]]

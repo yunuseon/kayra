@@ -1,0 +1,23 @@
+{"argv":["bash","<kayra>/scripts/local/home-reach.sh","box"],"env":{"FLEET_ROOT":"<fleet>"}}
+{"argv":["bash","<kayra>/scripts/local/require-latest-state.sh","<fleet>/servers/box/terraform"]}
+{"argv":["ansible-galaxy","collection","install","-r","<kayra>/ansible/requirements.yml"],"env":{}}
+{"argv":["tofu","-chdir=<fleet>/servers/box/terraform","init","-input=false"]}
+{"argv":["tofu","-chdir=<fleet>/servers/box/terraform","plan","-input=false","-lock=false","-json"]}
+{"argv":["ansible-playbook","-i","<fleet>/servers/box/inventory.ini","<fleet>/servers/box/setup.yml","-e","server=box","-e","server_dir=<fleet>/servers/box","-e","domain=example.com","-e","target=home","--check","--diff"],"env":{"ANSIBLE_CONFIG":"<kayra>/ansible/ansible.cfg","ANSIBLE_ROLES_PATH":"<fleet>/roles:<kayra>/ansible/roles"}}
+{"argv":["ansible-playbook","-i","<fleet>/servers/box/inventory.ini","<kayra>/ansible/playbooks/finish.yml","-e","server=box","-e","server_dir=<fleet>/servers/box","-e","domain=example.com","-e","target=home","-e","server_kind=custom","-e","kayra_version=<version>","-e","kayra_dir=/data/.kayra","--check","--diff"],"env":{"ANSIBLE_CONFIG":"<kayra>/ansible/ansible.cfg"}}
+--- stdout
+{
+  "inStep": true,
+  "servers": [
+    {
+      "name": "box",
+      "kind": "custom",
+      "target": "home",
+      "result": "same",
+      "differences": [],
+      "undeployed": [],
+      "reason": null
+    }
+  ]
+}
+--- exit 0

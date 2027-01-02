@@ -12,6 +12,8 @@ setup-forge | | setup forge
 setup-shop-prod-verbose | | setup shop-prod --verbose
 plan-shop-prod | | plan shop-prod
 plan-box | | plan box
+drift-shop-prod | | drift shop-prod
+drift-box-json | | drift box --json
 apps-shop-test | | apps shop-test
 apps-shop-prod | | apps shop-prod
 apps-gateway | | apps gateway

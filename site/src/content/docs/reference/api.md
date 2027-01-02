@@ -814,6 +814,20 @@ Check the fleet beyond its schemas: secrets, apps against their contract, redire
 | --- | --- | --- |
 | `200` | Check the fleet beyond its schemas: secrets, apps against their contract, redirects. | `application/json` |
 
+### `drift`
+
+Compare servers with the fleet, changing nothing: what differs on each, by hand or never deployed (a minute or two).
+
+`POST /api/operations/drift`
+
+| Field | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `server` | `string` | no | — | A server of the fleet (servers/&lt;name&gt;/) Minimum length: 1. |
+
+| Status | Response | Content type |
+| --- | --- | --- |
+| `200` | Compare servers with the fleet, changing nothing: what differs on each, by hand or never deployed (a minute or two). | `application/json` |
+
 ### `doctor`
 
 Check that this Mac can run every command on every server.

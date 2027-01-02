@@ -251,6 +251,7 @@ checkout not yet cloned there. A key `app.yml` does not declare is refused.
 |---|---|
 | `kayra init [dir] [--server NAME] [--domain DOMAIN]` | Where there is no fleet yet: one with a local test server (Multipass; `lab`, `lab.test`), its secrets generated, this kayra pinned. Keeps a `package.json` that is there, adds to a `.gitignore`, and refuses a directory inside a fleet. Touches no server; see [getting started](../../start/getting-started/) |
 | `kayra status [--offline] [--json]` | Every server: where it is, whether its SSH answers, which kayra set it up, which merged changes it has not received and, on a platform server, its login. See below |
+| `kayra drift [server] [--json]` | Whether servers are still as the fleet says: OpenTofu's plan and the playbooks in check mode, every server at once, changing nothing. Exits 1 unless every server was compared and nothing differs. See below |
 | `kayra validate [server] [--json]` | The fleet beyond its schemas: secrets, read without their key (those the platform's login needs are there; unknown keys must be helpers `vars.yml` uses; encrypted to exactly the recipients `.sops.yaml` names), each app's `app.yml` against the fleet's values, and that each redirect leads to a host an app serves. Exits 1 on a problem |
 | `kayra doctor` | Check that this machine can run every command on every server: tools (`sops`, and `age-plugin-se` where a key lives in the Secure Enclave), each `age_key_file`, app repositories, home servers' SSH |
 | `kayra certs <domain> [subdomain…]` | mkcert certificates for local development |
@@ -311,6 +312,42 @@ box     custom    home     example.com               192.168.1.141    off       
   asks no server: only the fleet and OpenTofu's state, and no columns for the
   probes or the version.
 
+## Is a server still as the fleet says?
+
+`kayra status` compares commits; `kayra drift` looks at the servers themselves:
+
+```
+✓ atom  platform on home
+✗ gate  custom on hetzner
+    ~ proxy › Write the routes · /opt/proxy/Caddyfile
+    ~ OpenTofu › module.firewall.hcloud_firewall.this · update
+    ! 1 change of the fleet never deployed here, which may be all of it:
+        4f0c2b19 gate: a route for the wiki (#41)
+      → kayra plan gate
+· box   custom on home
+    not compared: box answers over SSH: connection refused
+
+✗ 3 servers · 1 differs from the fleet · 1 not compared
+```
+
+- It runs what `kayra plan` runs, for every server at once (a minute or two),
+  and names what differs: the task that would put it right, and the file or
+  container it is about. `kayra plan <server>` shows the difference itself.
+- It compares with **this checkout**, and with the kayra that runs. Changes the
+  checkout holds that never reached the server are named too, since they look
+  the same from here. Without any, somebody changed the server by hand, or its
+  provider did.
+- `kayra setup` (`kayra deploy` on a platform server) makes the server what the
+  fleet says again, `kayra provision` its machine. If the change by hand was
+  right, bring it into the fleet first.
+- **Not seen:** files no task writes, and what an app's registration wrote
+  (`/opt/apps/<app>/.env`); `kayra apps` writes that again, and
+  `kayra verify` notices an app that does not run as released.
+- It opens each server's `secrets.yml`, as `kayra plan` does: Touch ID may ask.
+- A container that runs once and is done, and that another waits for with
+  `service_completed_successfully`, is no difference, here or in `kayra plan`,
+  though Compose would run it again.
+
 `kayra validate` lists each server's checks under it: `✓` holds, `✗` a
 problem, with what to do about it on the line below, `·` not checked (a
 `secrets.yml` that is not YAML, an app not cloned yet). The last line sums it up:
@@ -326,8 +363,8 @@ problem, with what to do about it on the line below, `·` not checked (a
 
 ### `--json`
 
-Both print one JSON document on stdout and nothing on stderr; `validate` still
-exits 1 on a problem. kayra adds fields to these shapes; it renames or removes
+`status`, `drift` and `validate` print one JSON document on stdout and nothing on
+stderr; `drift` and `validate` still exit 1 on a difference or a problem. kayra adds fields to these shapes; it renames or removes
 one only in a release that says so.
 
 ```json
@@ -356,6 +393,8 @@ one only in a release that says so.
 | `https` | `null` on a server that is not a platform |
 | `kayra` | `pin`: the kayra that runs, the one the fleet pins. `state`: `recorded` (`version`: the kayra that last set the server up), `unrecorded` (set up by a kayra from before servers recorded it), `unreadable` (`error`: SSH's reason, or what the file holds instead), `skipped` (SSH not open, no inventory, `--offline`) |
 | `waiting` | `state`: `known` (`changes`: each `commit` and `title`, newest first; `fetched`: whether `origin` answered), `unrecorded`, `unreadable` (`error`), `skipped` |
+
+`drift` gives `inStep` (every server compared, nothing differs) and `servers`, each with `result` (`same`, `differs`, `not-compared`), its `differences` (`what`, and `detail` or `null`), `undeployed` (`commit`, `title`) and, where it was not compared, the `reason`.
 
 ```json
 {

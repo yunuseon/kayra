@@ -14,7 +14,9 @@
 #   --plan            One TSV row per artifact: name, env var, image ref.
 #                     Pure git — no registry, no daemon, no side effects.
 #   --ensure <name>   Build and push that artifact if its tag is missing from
-#                     the registry. Prints CACHED or BUILT.
+#                     the registry. Its last line of stdout is CACHED or BUILT
+#                     and the ref with the image's digest, which is what the
+#                     deploy runs: a tag can come to name another image.
 #
 # Tag = SHA of the last commit touching any declared input: same inputs, same
 # content, same tag, no rebuild — on any branch.
@@ -82,32 +84,41 @@ ensure() {
     # Every manifest type a push may leave, as registry-gc.sh asks: BuildKit
     # pushes OCI manifests, and the registry answers 404 to a request that does
     # not accept the type it holds — every image would look missing.
-    local status
-    status=$(curl -s -o /dev/null -w '%{http_code}' \
+    local found metadata digest
+    found=$(curl -s -o /dev/null -w '%{http_code} %header{docker-content-digest}' \
         -H 'Accept: application/vnd.oci.image.index.v1+json' \
         -H 'Accept: application/vnd.oci.image.manifest.v1+json' \
         -H 'Accept: application/vnd.docker.distribution.manifest.list.v2+json' \
         -H 'Accept: application/vnd.docker.distribution.manifest.v2+json' \
-        "http://${REGISTRY_PUSH_HOST}/v2/${image}/manifests/${tag}" || echo 000)
-    if [ "$status" = "200" ]; then
-        echo "CACHED ${ref}"
-        return 0
+        "http://${REGISTRY_PUSH_HOST}/v2/${image}/manifests/${tag}" || true)
+    if [ "${found%% *}" = "200" ]; then
+        print_result CACHED "${found#* }"
+        return
     fi
 
     : "${BUILDKIT_HOST:?BUILDKIT_HOST is required (e.g. tcp://buildkitd:1234)}"
-    echo "BUILDING ${image} -> ${push_ref}"
+    echo "BUILDING ${image} -> ${push_ref}" >&2
     # BuildKit keeps one copy of the files it was sent, for every directory of
     # every app, and is sent only those whose size or time differ from it. So a
     # directory's files get a time no other's have: checked out in the same
     # instant, another's of the same path and size would pass for this one's.
     find "${root}/${context}" -type f -exec touch -d "@$(date +%s.%N)" {} +
+    metadata="$(mktemp)"
     buildctl build \
         --frontend dockerfile.v0 \
         --local context="${root}/${context}" \
         --local dockerfile="$(dirname "${root}/${dockerfile}")" \
         --opt filename="$(basename "$dockerfile")" \
-        --output "type=image,name=${push_ref},push=true,registry.insecure=true"
-    echo "BUILT ${ref}"
+        --output "type=image,name=${push_ref},push=true,registry.insecure=true" \
+        --metadata-file "$metadata" >&2
+    digest="$(jq -r '."containerimage.digest" // ""' "$metadata")"
+    rm -f "$metadata"
+    print_result BUILT "$digest"
+}
+
+print_result() {
+    [[ "$2" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "ERROR: ${ref} has no digest (${2:-none given})" >&2; return 1; }
+    echo "$1 ${ref}@$2"
 }
 
 case "${1:-}" in

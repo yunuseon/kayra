@@ -17,7 +17,8 @@
 #     served at all); every app route answers, not 5xx
 # On the server (one SSH call):
 #   - every app in server.yml is registered, and nothing else
-#   - every app's containers run, none unhealthy; its last run did not fail
+#   - every app's containers run, none unhealthy, each the image the live
+#     release was built as; its last run did not fail
 #   - every platform container runs, none unhealthy; no alert is open
 #   - which kayra set it up (/opt/kayra/version): one that is not this kayra
 #     (KAYRA_VERSION, the fleet's pin) is noted, not failed — it still works,
@@ -144,6 +145,15 @@ for app in $(ls apps 2>/dev/null | sed -n "s/\.json$//p"); do
     for project in $app ${app}_blue ${app}_green; do
         docker ps -a --filter "label=com.docker.compose.project=$project" --format "{{.Names}}|{{.State}}|{{.Status}}" | sed "s/^/container $app /"
     done
+    # Images kayra built that the newest release does not name.
+    newest=$(ls releases/$app 2>/dev/null | sort | tail -1)
+    [ -z "$newest" ] || for project in $app ${app}_blue ${app}_green; do
+        for id in $(docker ps -q --filter "label=com.docker.compose.project=$project"); do
+            docker inspect --format "{{.Name}} {{.Config.Image}}" "$id"
+        done
+    done | while read -r container image; do
+        case "$image" in localhost:5000/$app/*) cut -d= -f2- "releases/$app/$newest" | grep -qxF "$image" || echo "stray $app ${container#/}" ;; esac
+    done
     last=$(ls runs/$app 2>/dev/null | sort | tail -1)
     [ -z "$last" ] || echo "run $app $(sed -n "s/.*\"state\":\"\([a-z]*\)\".*/\1/p" runs/$app/$last/meta.json) $last"
 done' 2>&1)" || { fail "the server answers over SSH: ${facts}"; exit 1; }
@@ -178,10 +188,14 @@ while IFS= read -r app; do
     elif [ -n "$bad" ]; then fail "${app}: $(paste -sd',' - <<< "$bad")"
     else pass "${app}: $(grep -c . <<< "$containers") container(s) up"; fi
     case "$run" in
+        running*|queued*) note "${app}: a run is under way" ;;
         failure*) fail "${app}: its last run failed ($(cut -d' ' -f2 <<< "$run"): kayra app logs ${name} ${app})" ;;
         "") pass "${app}: no runs yet" ;;
         *) pass "${app}: last run $(cut -d' ' -f1 <<< "$run")" ;;
     esac
+    stray="$(sed -n "s/^stray ${app} //p" <<< "$facts" | paste -sd',' -)"
+    case "$run" in running*|queued*) stray="" ;; esac
+    [ -z "$stray" ] || fail "${app}: ${stray} runs another image than the live release's (kayra app rollback ${name} ${app})"
 done <<< "$registered_wanted"
 
 exit "$failed"

@@ -31,3 +31,6 @@ export const noCopies: CopyEffects = {
   startShared: fine, startCopy: fine, logs: fine, removeCopy: fine, stop: fine, discard: fine,
   route: () => Promise.resolve(), ask: () => Promise.resolve({ status: 200, copy: "" }),
 };
+
+/** An image digest, as a registry gives one. */
+export const digest = `sha256:${"7".repeat(64)}`;

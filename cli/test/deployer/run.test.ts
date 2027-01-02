@@ -3,11 +3,11 @@ import { test } from "node:test";
 import { field } from "../../src/deployer/app.ts";
 import { deploy, type Effects } from "../../src/deployer/runs/run.ts";
 import { err, ok } from "../../src/lib/result.ts";
-import { commit, noCopies, shop } from "./support.ts";
+import { commit, digest, noCopies, shop } from "./support.ts";
 
 const bundle = {
   sha: commit("a"),
-  images: [{ variable: "WEB_IMAGE", ref: "localhost:5000/shop/web:0123456789ab" }],
+  images: [{ variable: "WEB_IMAGE", ref: `localhost:5000/shop/web:0123456789ab@${digest}` }],
   compose: [{ path: "compose.yml", content: "services: {}\n" }],
   routes: [{ host: "www", service: "web", port: 3000 }],
 };
@@ -92,7 +92,7 @@ test("a deploy: build, admission on the resolved config, up, readiness, record, 
     "routes web",
     "up +secrets",
     "probe https://www.shop.example.com/",
-    "record a WEB_IMAGE=localhost:5000/shop/web:0123456789ab",
+    `record a WEB_IMAGE=localhost:5000/shop/web:0123456789ab@${digest}`,
     "kayra/deploy success",
   ]);
 });
@@ -117,7 +117,7 @@ test("a failed build never reaches deploy", async () => {
 
 test("a bundle for another app's images fails the build", async () => {
   const { fx, did } = world({
-    prepare: () => Promise.resolve(ok({ ...bundle, images: [{ variable: "WEB_IMAGE", ref: "localhost:5000/other/web:0123456789ab" }] })),
+    prepare: () => Promise.resolve(ok({ ...bundle, images: [{ variable: "WEB_IMAGE", ref: `localhost:5000/other/web:0123456789ab@${digest}` }] })),
   });
   deepStrictEqual((await deploy(shop, "main", site, fx)).ok, false);
   deepStrictEqual(did, ["kayra/build pending", "kayra/build failure"]);
@@ -179,7 +179,7 @@ test("a check path must answer 2xx or 3xx; a route that never does fails the run
 
 /** Two commits: `a` fails as told, `b` is the newest release on record. */
 const withLast = (failsAt: "up" | "ready" | "both", before: Readonly<Record<string, unknown>> = {}) => {
-  const old = { ...bundle, sha: commit("b"), images: [{ variable: "WEB_IMAGE", ref: "localhost:5000/shop/web:bbbbbbbbbbbb" }], ...before };
+  const old = { ...bundle, sha: commit("b"), images: [{ variable: "WEB_IMAGE", ref: `localhost:5000/shop/web:bbbbbbbbbbbb@${digest}` }], ...before };
   const now = { sha: commit("a") };
   const isNew = () => now.sha === commit("a");
   return world({
@@ -200,7 +200,7 @@ const withLast = (failsAt: "up" | "ready" | "both", before: Readonly<Record<stri
 test("a release that does not start gives way to the last good one, which is recorded as what runs; the run still failed", async () => {
   const { fx, did } = withLast("up");
   deepStrictEqual(await deploy(shop, "main", site, fx), { ok: false, sha: commit("a"), error: "Up failed (exit 1); bbbbbbb, the last good release, runs again" });
-  deepStrictEqual(did.slice(-7), ["routes web", "logs", `policy <${config}`, "replacing", "routes web", "record b WEB_IMAGE=localhost:5000/shop/web:bbbbbbbbbbbb", "kayra/deploy failure"]);
+  deepStrictEqual(did.slice(-7), ["routes web", "logs", `policy <${config}`, "replacing", "routes web", `record b WEB_IMAGE=localhost:5000/shop/web:bbbbbbbbbbbb@${digest}`, "kayra/deploy failure"]);
 });
 
 test("a release that starts but does not answer gives way too, and is never recorded", async () => {
@@ -208,7 +208,7 @@ test("a release that starts but does not answer gives way too, and is never reco
   const outcome = await deploy(shop, "main", site, fx);
   deepStrictEqual(outcome.error, "not ready: https://www.shop.example.com/ answered 503; bbbbbbb, the last good release, runs again");
   deepStrictEqual(outcome.checks, [{ url: "https://www.shop.example.com/", status: 503, ok: false }]);
-  deepStrictEqual(did.filter((entry) => entry.startsWith("record")), ["record b WEB_IMAGE=localhost:5000/shop/web:bbbbbbbbbbbb"]);
+  deepStrictEqual(did.filter((entry) => entry.startsWith("record")), [`record b WEB_IMAGE=localhost:5000/shop/web:bbbbbbbbbbbb@${digest}`]);
 });
 
 test("the last good release does not come up either: the run says so, and tries no third", async () => {

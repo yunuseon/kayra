@@ -71,7 +71,7 @@ export const appPurge = (engine: Engine, server: Server, app: AppName) =>
   ]);
 
 /** The jobs of every platform server's deployer. */
-export type PlatformJob = "gc" | "renovate" | "databases";
+export type PlatformJob = "gc" | "renovate" | "databases" | "expiry";
 
 /** What `kayra app …` and `kayra job …` ask of a server: its deployer's ctl, over SSH. */
 export type DeployerCommand =

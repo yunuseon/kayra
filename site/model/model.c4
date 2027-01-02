@@ -135,7 +135,7 @@ model {
   platform.deployer -> platform.registry 'pulls images'
   platform.deployer -> platform.appContainers 'admits the compose files, docker compose up'
   platform.deployer -> platform.traefik 'blue/green: writes which copy is live; asks the next one through it'
-  platform.deployer -> appRepo 'commit statuses'
+  platform.deployer -> appRepo 'commit statuses; asks daily when the token for them ends'
   platform.deployer -> platform.appContainers 'dumps and restores the databases they declare, inside their containers'
   platform.deployer -> platform.backup 'leaves the dumps; takes back what a restore fetched'
   platform.backup -> backupStore 'encrypted snapshots, over SFTP'

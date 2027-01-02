@@ -21,6 +21,10 @@ test("platform scheduler invokes only due actions, leaving the queue to its call
       // eslint-disable-next-line functional/immutable-data -- record this action
       calls.push("gc");
     },
+    expiry: () => {
+      // eslint-disable-next-line functional/immutable-data -- record this action
+      calls.push("expiry");
+    },
     renovate: () => {
       // eslint-disable-next-line functional/immutable-data -- record this action
       calls.push("renovate");
@@ -30,7 +34,7 @@ test("platform scheduler invokes only due actions, leaving the queue to its call
       calls.push("databases");
     },
   };
-  const schedules = { poll: cron("17 * * * *"), gc: cron("0 3 * * *"), renovate: cron("0 4 * * 1"), databases: cron("30 2 * * *") };
+  const schedules = { poll: cron("17 * * * *"), gc: cron("0 3 * * *"), expiry: cron("0 8 * * *"), renovate: cron("0 4 * * 1"), databases: cron("30 2 * * *") };
   tick(schedules, actions, new Date(2026, 9, 26, 4, 0));
   deepStrictEqual(calls, ["renovate"]);
   tick(schedules, actions, new Date(2026, 9, 26, 4, 17));
@@ -39,5 +43,6 @@ test("platform scheduler invokes only due actions, leaving the queue to its call
   deepStrictEqual(calls, ["renovate", "poll", "gc"]);
   tick(schedules, actions, new Date(2026, 9, 26, 2, 30));
   tick({ ...schedules, databases: undefined }, actions, new Date(2026, 9, 26, 2, 30));
-  deepStrictEqual(calls, ["renovate", "poll", "gc", "databases"]);
+  tick(schedules, actions, new Date(2026, 9, 26, 8, 0));
+  deepStrictEqual(calls, ["renovate", "poll", "gc", "databases", "expiry"]);
 });

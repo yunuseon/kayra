@@ -5651,7 +5651,7 @@
     },
     "/operations/job": {
       "post": {
-        "summary": "Run a platform job now: the registry GC, Renovate, or the dump of the apps' databases.",
+        "summary": "Run a platform job now: the registry GC, Renovate, the dump of the apps' databases, or the look at what runs out (tokens, certificates).",
         "operationId": "job",
         "requestBody": {
           "required": true,
@@ -5675,7 +5675,8 @@
                         "enum": [
                           "gc",
                           "renovate",
-                          "databases"
+                          "databases",
+                          "expiry"
                         ]
                       },
                       "noPrs": {
@@ -5769,7 +5770,7 @@
     },
     "/operations/job/preview": {
       "post": {
-        "summary": "Preview: Run a platform job now: the registry GC, Renovate, or the dump of the apps' databases.",
+        "summary": "Preview: Run a platform job now: the registry GC, Renovate, the dump of the apps' databases, or the look at what runs out (tokens, certificates).",
         "requestBody": {
           "required": true,
           "content": {
@@ -5792,7 +5793,8 @@
                         "enum": [
                           "gc",
                           "renovate",
-                          "databases"
+                          "databases",
+                          "expiry"
                         ]
                       },
                       "noPrs": {

@@ -131,6 +131,8 @@ healthy; echo 'stray shop shop-web-1' >> "${tmp}/answers/facts"; sed -i.bak 's/^
 run_case a-run-under-way "! shop: a run is under way"
 healthy; sed -i.bak 's/^alerts.*$/alerts _gc/' "${tmp}/answers/facts"
 run_case alert-open "open alerts: _gc"
+healthy; sed -i.bak 's/^alerts.*$/alerts _expiry.git_token _expiry.git_token.last/' "${tmp}/answers/facts"
+run_case about-to-run-out "! about to run out, or refused: git_token (kayra app logs"
 healthy; sed -i.bak 's/^platform authelia|running|healthy$/platform authelia|exited|/' "${tmp}/answers/facts"
 run_case platform-container-down "platform containers: authelia exited"
 healthy; sed -i.bak '/^container shop /d; /^run shop /d' "${tmp}/answers/facts"

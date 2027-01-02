@@ -92,7 +92,7 @@ export const settings: readonly Setting[] = [
   ),
 
   // custom
-  setting("kayra_dir", custom, text, "Where kayra keeps the one file it writes on the server itself, which kayra set it up (default /opt/kayra); for a machine whose /opt is not yours."),
+  setting("kayra_dir", custom, text, "Where kayra keeps its own files on the server: which kayra set it up, and from which of the fleet's commits (default /opt/kayra); for a machine whose /opt is not yours."),
 
   setting(
     "monitor",

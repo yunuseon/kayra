@@ -119,6 +119,10 @@ export const parseServer = (files: ServerFiles) => {
   if (!kayraDir.ok) return err(`vars.yml: kayra_dir ${kayraDir.error}`);
   const versionFile = remotePath(`${kayraDir.value}/version`);
   if (!versionFile.ok) return versionFile;
+  const setupCommit = remotePath(`${kayraDir.value}/setup-commit`);
+  if (!setupCommit.ok) return setupCommit;
+  const appsCommit = remotePath(`${kayraDir.value}/apps-commit`);
+  if (!appsCommit.ok) return appsCommit;
   const inventory = files.inventory === undefined ? ok(undefined) : inventoryOf(files.inventory);
   if (!inventory.ok) return inventory;
   const declared: unknown = descriptor.value["apps"];
@@ -139,7 +143,9 @@ export const parseServer = (files: ServerFiles) => {
     backsUpDatabases: resticBackup?.["app_databases"] !== undefined,
     kayraDir: kayraDir.value,
     versionFile: versionFile.value,
+    commitFiles: { setup: setupCommit.value, apps: appsCommit.value },
     hasSetup: files.setup !== undefined,
+    roles: files.roles,
     vars: vars.value,
     files: { vars: files.vars, secrets: files.secrets, setup: files.setup, appValues: files.appValues },
   });

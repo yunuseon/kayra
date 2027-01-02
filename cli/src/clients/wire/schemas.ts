@@ -5,7 +5,7 @@ import { serverKinds } from "../../core/fleet/settings.ts";
 import { serverTargets } from "../../core/fleet/model.ts";
 import { parts } from "../../core/plan/model.ts";
 import { stopReasons } from "../../core/interpreter/progress.ts";
-import { machineStates, reachStates, runningStates } from "../../core/status/model.ts";
+import { machineStates, reachStates, runningStates, waitingStates } from "../../core/status/model.ts";
 import { tones } from "../../core/text/spans.ts";
 import { verdicts } from "../../core/validation/findings.ts";
 import { releasesSchema, runsSchema } from "../../core/ctl/answers.ts";
@@ -62,6 +62,7 @@ export const schemas = {
     ssh: z.object({ port: z.number(), state: reach, ms: z.number().nullable(), error: z.string().nullable() }),
     https: z.object({ url: z.string(), state: reach, status: z.number().nullable(), ms: z.number().nullable(), error: z.string().nullable() }).nullable(),
     kayra: z.object({ pin: z.string(), state: z.enum(runningStates), version: z.string().nullable(), error: z.string().nullable() }),
+    waiting: z.object({ state: z.enum(waitingStates), changes: z.array(z.object({ commit: z.string(), title: z.string() })), fetched: z.boolean().nullable(), error: z.string().nullable() }),
   })) }),
   Validation: z.object({ result: verdict, problems: z.number().int(), unchecked: z.number().int(), servers: z.array(z.object({ name: z.string(), kind: z.string(), target: z.string(), result: verdict, findings: z.array(z.object({ result: verdict, text: z.string(), hint: z.string().nullable() })) })) }),
   AppValues: valuesReportSchema,

@@ -134,7 +134,7 @@
     },
     "kayra_dir": {
       "type": "string",
-      "description": "Where kayra keeps the one file it writes on the server itself, which kayra set it up (default /opt/kayra); for a machine whose /opt is not yours."
+      "description": "Where kayra keeps its own files on the server: which kayra set it up, and from which of the fleet's commits (default /opt/kayra); for a machine whose /opt is not yours."
     },
     "monitor": {
       "type": "object",

@@ -117,6 +117,14 @@ export const monitorEndpoints = (engine: Engine, server: Server) => typed<Substi
   env: fleetEnv(engine),
 });
 
+/** The fleet's commit this runs from, which the server records (scripts/local/fleet-commit.sh): one argument for ansible-playbook -e. */
+export const fleetCommit = (engine: Engine) => typed<Substitution>({
+  kind: "substitution",
+  argv: ["bash", script(engine, "fleet-commit.sh")],
+  words: "one",
+  env: fleetEnv(engine),
+});
+
 export const certs = (engine: Engine, domain: string, subdomains: readonly Arg[]) =>
   run("mkcert certificates", ["bash", script(engine, "certs.sh"), domain, within(engine.fleet, ".cache", "certs"), ...subdomains]);
 

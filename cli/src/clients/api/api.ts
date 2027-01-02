@@ -4,6 +4,7 @@ import { z } from "zod";
 import { within, type KayraRoot, type KayraVersion } from "../../core/fleet/brand.ts";
 import type { Fleet } from "../../core/fleet/model.ts";
 import { opentofu } from "../../core/adapters/opentofu.ts";
+import { history } from "../../core/adapters/git.ts";
 import { isOperation, operation } from "../../core/operations/catalog.ts";
 import { contextFor, invocation, isQuery, isStream, stream } from "../../core/operations/dispatch.ts";
 import type { Network, Tofu } from "../../core/status/ports.ts";
@@ -108,7 +109,7 @@ export const createApi = (api: Api) => {
   const shutdown = new AbortController();
   const served: Served = {
     api,
-    context: contextFor({ kayra: api.kayra, fleet: api.fleet, version: api.version, here: api.fleet.root, network: api.network, tofu: api.tofu ?? opentofu, signal: shutdown.signal }),
+    context: contextFor({ kayra: api.kayra, fleet: api.fleet, version: api.version, here: api.fleet.root, network: api.network, tofu: api.tofu ?? opentofu, history: history(api.fleet.root, 10_000), signal: shutdown.signal }),
     runs: liveRuns(),
     dir: within(api.fleet.root, ".cache", "ui", "runs"),
     shutdown,

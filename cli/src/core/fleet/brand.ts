@@ -54,6 +54,8 @@ export type Milliseconds = Brand<number, "Milliseconds">;
 export type ExitCode = Brand<number, "ExitCode">;
 /** Which kayra runs: its package's version. */
 export type KayraVersion = Brand<string, "KayraVersion">;
+/** A commit of the fleet's repository, in full. */
+export type CommitId = Brand<string, "CommitId">;
 
 export const serverName = minting(serverNameSchema);
 export const appName = minting(appNameSchema);
@@ -103,6 +105,9 @@ export const remotePath = (value: string) =>
 export const milliseconds = (value: number) => Math.max(0, value) as Milliseconds;
 
 export const exitCode = (value: number) => value as ExitCode;
+
+export const commitId = (value: string) =>
+  /^([0-9a-f]{40}|[0-9a-f]{64})$/.test(value) ? ok<CommitId>(value as CommitId) : err(`'${value}' is not a commit`);
 
 export const kayraVersion = (value: string) =>
   /^\d+\.\d+\.\d+/.test(value) ? ok<KayraVersion>(value as KayraVersion) : err(`'${value}' is not a version`);

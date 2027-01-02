@@ -42,8 +42,12 @@ export type Server = {
   /** Where kayra keeps its own file on the server, the version that set it up. */
   readonly kayraDir: RemotePath;
   readonly versionFile: RemotePath;
+  /** The fleet's commit its last setup ran from, and its last apps run. */
+  readonly commitFiles: { readonly setup: RemotePath; readonly apps: RemotePath };
   /** It has a setup.yml: the server's own playbook, run after its kind's. */
   readonly hasSetup: boolean;
+  /** The fleet's roles (folders of roles/) its setup.yml uses, by name or through another. */
+  readonly roles: readonly string[];
   /** vars.yml, parsed. */
   readonly vars: Readonly<Record<string, unknown>>;
   /** The files as they were read when the fleet loaded: what validate looks at beyond the schemas. */
@@ -71,6 +75,8 @@ export type ServerFiles = {
   readonly inventory: string | undefined;
   /** setup.yml and the fleet's roles (roles/) as one text; undefined without a setup.yml. */
   readonly setup: string | undefined;
+  /** The fleet's roles its setup.yml uses. */
+  readonly roles: readonly string[];
   readonly hasTerraform: boolean;
   /** apps/: each app's config, `<app>.yml`, by file name (its secrets are in secrets.yml). */
   readonly appValues: readonly { readonly file: string; readonly text: string }[];

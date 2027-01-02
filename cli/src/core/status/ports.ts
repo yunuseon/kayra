@@ -1,7 +1,7 @@
-import type { AbsolutePath, Host, Port, RemotePath } from "../fleet/brand.ts";
+import type { AbsolutePath, CommitId, Host, Port, RemotePath } from "../fleet/brand.ts";
 import type { Inventory } from "../fleet/model.ts";
 import type { Result } from "../../lib/result.ts";
-import type { Reach } from "./model.ts";
+import type { Change, Reach } from "./model.ts";
 
 /** OpenTofu's state, as status reads it. */
 export type Tofu = {
@@ -15,6 +15,17 @@ export type Network = {
   /** A TCP connection to a port. */
   readonly connect: (host: Host, port: Port) => Promise<Reach>;
   readonly get: (url: string) => Promise<Reach>;
-  /** A file on a server, read over SSH as its inventory says: what it holds (nothing where there is no such file), or why SSH failed. */
-  readonly read: (inventory: Inventory, path: RemotePath) => Promise<Result<string, string>>;
+  /** Files on a server, read over SSH as its inventory says: what each holds (nothing where there is no such file), or why SSH failed. */
+  readonly read: (inventory: Inventory, paths: readonly RemotePath[]) => Promise<Result<readonly string[], string>>;
+};
+
+/** What servers are compared with: origin's main, or this checkout's commit in a fleet without an origin. */
+export type Base = { readonly ref: string; readonly fetched: boolean };
+
+/** The fleet's git history, as status reads it. */
+export type History = {
+  /** Asks origin for its main first. */
+  readonly base: () => Promise<Base>;
+  /** The changes to some of the fleet's paths after a commit, or why they cannot be known. */
+  readonly since: (commit: CommitId, base: Base, paths: readonly string[]) => Promise<Result<readonly Change[], string>>;
 };

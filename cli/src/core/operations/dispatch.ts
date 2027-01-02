@@ -16,7 +16,7 @@ import { appBackups, appRestore, backupTest } from "../recipes/backup.ts";
 import { certsFor } from "../recipes/certs.ts";
 import { ssh } from "../recipes/ssh.ts";
 import { look } from "../status/look.ts";
-import type { Network, Tofu } from "../status/ports.ts";
+import type { History, Network, Tofu } from "../status/ports.ts";
 import type { Watched } from "../status/model.ts";
 import { findings, type Report } from "../validation/findings.ts";
 import type { Fleet, Server } from "../fleet/model.ts";
@@ -40,6 +40,7 @@ export type Context = {
   readonly read: (path: AbsolutePath) => string | undefined;
   readonly network: Network;
   readonly tofu: Tofu;
+  readonly history: History;
   readonly signal?: Io["signal"];
 };
 
@@ -226,7 +227,7 @@ export const query = <N extends QueryName>(ctx: Context, name: N, input: InputOf
 type Streams = { readonly [N in StreamName]: (ctx: Context, input: InputOf<N>) => Watched };
 
 const streams: Streams = {
-  status: (ctx, input) => look(ctx.fleet, ctx.version, ctx.tofu, input.offline ? undefined : ctx.network),
+  status: (ctx, input) => look(ctx.fleet, ctx.version, ctx.tofu, input.offline ? undefined : ctx.network, ctx.history),
 };
 
 /** A stream's first state and the updates still to land. */

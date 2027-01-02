@@ -1,6 +1,6 @@
 {"argv":["bash","<kayra>/scripts/local/require-main.sh","gateway"],"env":{"FLEET_ROOT":"<fleet>"}}
 {"argv":["ansible-galaxy","collection","install","-r","<kayra>/ansible/requirements.yml"],"env":{}}
 {"argv":["ansible-playbook","-i","<fleet>/servers/gateway/inventory.ini","<fleet>/servers/gateway/setup.yml","-e","server=gateway","-e","server_dir=<fleet>/servers/gateway","-e","domain=example.com","-e","target=hetzner"],"env":{"ANSIBLE_CONFIG":"<kayra>/ansible/ansible.cfg","ANSIBLE_ROLES_PATH":"<fleet>/roles:<kayra>/ansible/roles"}}
-{"argv":["ansible-playbook","-i","<fleet>/servers/gateway/inventory.ini","<kayra>/ansible/playbooks/finish.yml","-e","server=gateway","-e","server_dir=<fleet>/servers/gateway","-e","domain=example.com","-e","target=hetzner","-e","server_kind=custom","-e","kayra_version=<version>","-e","kayra_dir=/opt/kayra"],"env":{"ANSIBLE_CONFIG":"<kayra>/ansible/ansible.cfg"}}
+{"argv":["ansible-playbook","-i","<fleet>/servers/gateway/inventory.ini","<kayra>/ansible/playbooks/finish.yml","-e","server=gateway","-e","server_dir=<fleet>/servers/gateway","-e","domain=example.com","-e","target=hetzner","-e","server_kind=custom","-e","kayra_version=<version>","-e","kayra_dir=/opt/kayra","-e","fleet_commit="],"env":{"ANSIBLE_CONFIG":"<kayra>/ansible/ansible.cfg"}}
 --- stdout
 --- exit 0

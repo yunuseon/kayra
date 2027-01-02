@@ -147,7 +147,7 @@ shop on shop-prod · 2 releases
 | `kayra app rollback <server> <app> [sha]` | Without a commit: every release, the live one marked, each with its age. A deploy that fails partway returns to the last good one by itself; where that failed too none is live. With one (the 7 characters the list shows are enough): deploy it again, followed like a deploy |
 | `kayra app restore <server> <app> [snapshot]` | Without a snapshot: the backups there are. With one (or `latest`): the app's databases as it holds them; what they held until now is kept beside them. Asks for the app's name on a real server. [The whole story](../../guides/lose-a-server/) |
 | `kayra job <server> databases` | Dump the apps' databases now, for the next backup; where `restic_backup.app_databases` turns it on |
-| `kayra job <server> gc` | The registry GC now (nightly at 03:00 otherwise) |
+| `kayra job <server> gc` | The clean-up now (nightly at 03:00 otherwise): app images beyond the newest 10 releases, the build cache, and images nothing uses, untagged ones after a day, others after a week, or after a day while less than 20 % of the disk is free |
 | `kayra job <server> renovate [--no-prs]` | Renovate now; `--no-prs` logs what would change |
 
 A run started while one runs for the same app waits for it (`queued`); of

@@ -476,10 +476,10 @@ run="$(await_run "$before")"
 expect_serves v2
 kayra_cmd job "$server" gc >> "$log" 2>&1
 for _ in $(seq 1 12); do
-    kayra_cmd app logs "$server" gc 2>/dev/null | grep -q "Total reclaimed space" && break
+    kayra_cmd app logs "$server" gc 2>/dev/null | grep -q "Disk: .* free" && break
     sleep 5
 done
-kayra_cmd app logs "$server" gc | grep -q "Total reclaimed space" || die "the registry GC did not run through"
+kayra_cmd app logs "$server" gc | grep -q "Disk: .* free" || die "the registry GC did not run through"
 echo "✓ the registry GC ran"
 kayra_cmd verify "$server" || die "kayra verify after the scenario"
 

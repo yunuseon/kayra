@@ -6,8 +6,11 @@
 # The checks bring their own toolchain: the repo's workflow builds this, and
 # the last RUN is the check. A failure fails the build.
 #
-#   docker build -f ci/checks/Dockerfile .                       # the engine alone
-#   docker build -f ci/checks/Dockerfile --build-context fleet=<fleet> \
+# With --output type=cacheonly no image is left behind: nothing runs it.
+#
+#   docker build --output type=cacheonly -f ci/checks/Dockerfile .   # the engine alone
+#   docker build --output type=cacheonly -f ci/checks/Dockerfile \
+#     --build-context fleet=<fleet> \
 #     --build-arg CHECKS="--platform --fleet /fleet" .                # with a fleet
 # =============================================================================
 # The kayra CLI's dependencies, from the package's lockfile; the checks need

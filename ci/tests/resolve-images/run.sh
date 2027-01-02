@@ -36,9 +36,11 @@ context_name() {
     [ -n "$name" ] && grep -qxF "${name}=$work/$app/${directory}" "$work/call" || { echo "✗ ${app}/${artifact}: no context named by contextkey" >&2; cat "$work/call" >&2; exit 1; }
     echo "$name"
 }
-expect() {
-    local what="$1" left="$2" relation="$3" right="$4"
-    [ "$left" "$relation" "$right" ] || { echo "✗ ${what}: ${left} and ${right}" >&2; exit 1; }
+names() {
+    local what="$1" want="$2" count
+    shift 2
+    count="$(printf '%s\n' "$@" | sort -u | grep -c .)"
+    [ "$count" = "$want" ] || { echo "✗ ${what}: $*" >&2; exit 1; }
     echo "✓ ${what}"
 }
 
@@ -49,6 +51,6 @@ admin="$(context_name shop admin admin)"
 api="$(context_name shop api .)"
 jobs="$(context_name shop jobs .)"
 blog="$(context_name blog web web)"
-expect "two directories of an app have a name each" "$web" != "$admin"
-expect "two images of one directory share its name" "$api" = "$jobs"
-expect "the same path in another app has another name" "$web" != "$blog"
+names "two directories of an app have a name each" 2 "$web" "$admin"
+names "two images of one directory share its name" 1 "$api" "$jobs"
+names "the same path in another app has another name" 2 "$web" "$blog"

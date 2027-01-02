@@ -21,6 +21,7 @@
 #      it is gone, nothing is called live, and kayra app rollback brings it back
 #   5  kayra app rollback to the first release after the upgrade; the
 #      registry GC; kayra verify
+#   5a two images whose files are alike in path, size and time: each gets its own;
 #   6  webhooks: false with a short deploy_poll: verify sees no /hook, and a
 #      push nobody announces deploys by the poll alone
 #   7  the server's own setup.yml, with a role, a setting and a secret of the
@@ -461,6 +462,36 @@ done
 kayra_cmd app logs "$server" gc | grep -q "Total reclaimed space" || die "the registry GC did not run through"
 echo "✓ the registry GC ran"
 kayra_cmd verify "$server" || die "kayra verify after the scenario"
+
+# ── 5a: two directories whose files only differ in content ──────────────────
+step "5a an image is built from its own directory's files"
+multipass exec "$vm_name" -- sudo docker exec -i platform-builder-1 bash -euo pipefail -s >> "$log" 2>&1 <<'EOF' || die "building the two images"
+root="$(mktemp -d)"
+cd "$root"
+git init -q
+for name in left right; do
+    mkdir -p "$name/docker"
+    printf 'FROM scratch\nCOPY file /file\nCMD ["/file"]\n' > "$name/Dockerfile"
+    printf '%.4s\n' "${name}----" > "$name/file"
+    printf '{"image": "labctx/%s", "dockerfile": "%s/Dockerfile", "context": "%s", "inputs": ["%s"]}' "$name" "$name" "$name" "$name" > "$name/docker/image.json"
+done
+git add .
+git -c user.name=lab -c user.email=lab@example.com commit -qm lab
+find . -name file -exec touch -d '2027-01-01T00:00:00Z' {} +
+for name in left right; do bash "$(find /opt /usr/local/bin -name resolve-images.sh 2>/dev/null | head -1)" labctx "$root" --ensure "$name"; done
+git rev-parse HEAD | cut -c1-12 > /tmp/labctx
+rm -rf "$root"
+EOF
+for name in left right; do
+    got="$(multipass exec "$vm_name" -- sudo bash -euo pipefail -c '
+        image="localhost:5000/labctx/$1:$(docker exec platform-builder-1 cat /tmp/labctx)"
+        docker pull -q "$image" >/dev/null
+        id="$(docker create "$image")"
+        docker cp "$id:/file" - | tar -xO
+        docker rm "$id" >/dev/null' _ "$name")" || die "reading labctx/${name}"
+    [ "$got" = "$(printf '%.4s' "${name}----")" ] || die "labctx/${name} was built with '${got}'"
+done
+echo "✓ two files alike but for their content each reach their own image"
 
 # ── 6: a server that takes no webhooks ─────────────────────────────────────
 step "6  webhooks: false — no /hook, and the poll alone deploys a push"

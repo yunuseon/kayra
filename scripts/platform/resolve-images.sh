@@ -96,9 +96,16 @@ ensure() {
 
     : "${BUILDKIT_HOST:?BUILDKIT_HOST is required (e.g. tcp://buildkitd:1234)}"
     echo "BUILDING ${image} -> ${push_ref}"
+    # BuildKit keeps the files it was sent under the context's name, and is sent
+    # only those whose size or time differ from what it keeps. One name for all
+    # ("context", the default) and a file of another directory passes for this
+    # one's: same path, same size, checked out in the same instant.
+    local context_name
+    context_name="context-$(printf '%s' "${app}/${context}" | git hash-object --stdin | cut -c1-16)"
     buildctl build \
         --frontend dockerfile.v0 \
-        --local context="${root}/${context}" \
+        --local "${context_name}=${root}/${context}" \
+        --opt contextkey="$context_name" \
         --local dockerfile="$(dirname "${root}/${dockerfile}")" \
         --opt filename="$(basename "$dockerfile")" \
         --output "type=image,name=${push_ref},push=true,registry.insecure=true"

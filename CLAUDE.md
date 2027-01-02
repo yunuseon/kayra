@@ -284,7 +284,7 @@ the app secrets, and Traefik never routes to it.
 - `resolve-images.sh` pushes to `registry:5000` and emits `localhost:5000` refs.
   Both point at the same storage; the first is reachable from containers, the
   second from the host daemon. Do not "fix" the mismatch.
-- **Every build context has a name of its own** (`contextkey`, from the app and the directory): BuildKit keeps a context's files under its name and compares only size and time, so under one shared name an image was built with another image's file.
+- **A build context's files are touched right before its build**, each time anew: BuildKit compares what it is sent only by path, size and time with what it kept from any directory of any app, so an image was once built with another image's file. (buildctl cannot name local directories apart: `contextkey` breaks the build.)
 - `resolve-images.sh <app> <app-root>` has two modes: `--plan` (pure git, no
   registry, no buildkit) and `--ensure <artifact>`. It refuses an `image` outside
   `<app>/`. Keep `--plan` side-effect free — the builder calls it before

@@ -478,7 +478,7 @@ done
 git add .
 git -c user.name=lab -c user.email=lab@example.com commit -qm lab
 find . -name file -exec touch -d '2027-01-01T00:00:00Z' {} +
-for name in left right; do bash "$(find /opt /usr/local/bin -name resolve-images.sh 2>/dev/null | head -1)" labctx "$root" --ensure "$name"; done
+for name in left right; do bash /opt/kayra/scripts/platform/resolve-images.sh labctx "$root" --ensure "$name"; done
 git rev-parse HEAD | cut -c1-12 > /tmp/labctx
 rm -rf "$root"
 EOF

@@ -96,16 +96,14 @@ ensure() {
 
     : "${BUILDKIT_HOST:?BUILDKIT_HOST is required (e.g. tcp://buildkitd:1234)}"
     echo "BUILDING ${image} -> ${push_ref}"
-    # BuildKit keeps the files it was sent under the context's name, and is sent
-    # only those whose size or time differ from what it keeps. One name for all
-    # ("context", the default) and a file of another directory passes for this
-    # one's: same path, same size, checked out in the same instant.
-    local context_name
-    context_name="context-$(printf '%s' "${app}/${context}" | git hash-object --stdin | cut -c1-16)"
+    # BuildKit keeps one copy of the files it was sent, for every directory of
+    # every app, and is sent only those whose size or time differ from it. So a
+    # directory's files get a time no other's have: checked out in the same
+    # instant, another's of the same path and size would pass for this one's.
+    find "${root}/${context}" -type f -exec touch -d "@$(date +%s.%N)" {} +
     buildctl build \
         --frontend dockerfile.v0 \
-        --local "${context_name}=${root}/${context}" \
-        --opt contextkey="$context_name" \
+        --local context="${root}/${context}" \
         --local dockerfile="$(dirname "${root}/${dockerfile}")" \
         --opt filename="$(basename "$dockerfile")" \
         --output "type=image,name=${push_ref},push=true,registry.insecure=true"

@@ -10,12 +10,16 @@
 # is not lost for good: resolve-images.sh --ensure
 # rebuilds whatever a deploy asks for and the registry no longer has.
 #
-# Then: registry garbage-collect (blobs), BuildKit cache and host images older
-# than a week. Runs nightly in the deployer (`kayra job <server> gc` by hand).
+# Then: registry garbage-collect (blobs), the BuildKit cache older than a week,
+# and the host's images no container uses: an untagged one after a day, any
+# other after a week, or after a day too while the disk is nearly full. Docker
+# counts from when an image was built or fetched here. Runs nightly in the deployer (`kayra job <server> gc` by hand).
 # =============================================================================
 set -euo pipefail
 
 KEEP_RELEASES="${KEEP_RELEASES:-10}"
+LOW_DISK_PERCENT=20
+: "${RENOVATE_IMAGE:?}"
 REGISTRY="${REGISTRY_PUSH_HOST:-registry:5000}"
 platform_dir="${PLATFORM_DIR:?}"
 releases="${platform_dir}/releases"
@@ -97,4 +101,18 @@ fi
 
 # ── Build cache and host images ─────────────────────────────────────────────
 buildctl --addr tcp://buildkitd:1234 prune --keep-duration 168h | tail -n 1
-docker image prune -af --filter until=168h | tail -n 1
+# Renovate's container is gone between its runs, so its image always looks
+# unused: without the exception it is deleted and fetched again every week.
+keep="label!=org.opencontainers.image.version=${RENOVATE_IMAGE##*:}"
+prune() { docker image prune -f --filter "$keep" "$@" | tail -n 1; }
+free_percent() { df -P "$platform_dir" | awk 'NR == 2 { print int($4 * 100 / $2) }'; }
+
+# Nothing can name an untagged image again: what a CI job built and left behind.
+prune --filter until=24h
+unused=168h
+if [ "$(free_percent)" -lt "$LOW_DISK_PERCENT" ]; then
+    echo "Less than ${LOW_DISK_PERCENT}% of the disk is free: unused images go after a day."
+    unused=24h
+fi
+prune -a --filter "until=${unused}"
+echo "Disk: $(free_percent)% free"

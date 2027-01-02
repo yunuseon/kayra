@@ -15,7 +15,7 @@ look arbitrary until you know what broke without them.
 ```bash
 npm ci
 npm run typecheck && npm run lint && npm test     # the CLI
-docker build -f ci/checks/Dockerfile .            # everything the CI checks
+docker build --output type=cacheonly -f ci/checks/Dockerfile .   # everything the CI checks
 ```
 
 - One concern per pull request; the description says what changed and why.

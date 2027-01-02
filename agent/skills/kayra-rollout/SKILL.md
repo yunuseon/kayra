@@ -51,7 +51,7 @@ cd "$W" && kayra validate
 Run the fleet's checks the way its CI does, against **tracked files only**
 (untracked local folders such as a lab server must not count): copy
 `git ls-files` plus `node_modules` into a temp context and
-`docker build -f <kayra checkout>/ci/checks/Dockerfile --build-context fleet=<context> --build-arg CHECKS="--fleet /fleet" <kayra checkout>`,
+`docker build --output type=cacheonly -f <kayra checkout>/ci/checks/Dockerfile --build-context fleet=<context> --build-arg CHECKS="--fleet /fleet" <kayra checkout>`,
 with the kayra checkout at the released tag.
 
 Commit (the message names the release and anything the fleet changed),

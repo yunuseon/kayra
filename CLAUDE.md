@@ -335,6 +335,10 @@ the app secrets, and Traefik never routes to it.
   (plus running containers) reference and deletes the rest — by digest, never a
   digest a kept tag shares, and never in an app that has no releases yet.
   `kayra app rollback` offers the same records; a deleted image is rebuilt.
+  The same job clears the host's images no container uses: untagged ones (what a
+  CI job's `docker build` leaves) after a day, others after a week, or after a
+  day while less than 20 % of the disk is free. Renovate's image is excepted by
+  its version label; cases in `ci/tests/registry-gc/run.sh`.
   The newest is what runs, unless a later run failed after it began to replace
   it (`replaced` in its `meta.json`; `liveRelease` in `deployer/runs/records.ts`):
   then nothing is live, and the newest is the last good one.
@@ -383,7 +387,7 @@ Docker build of `ci/checks/Dockerfile`; the last `RUN` is
 - **A linter finding you disagree with** goes into its config
   (`ansible/.ansible-lint`, `ci/checks/yamllint.yml`)
   with the reason, never into an inline ignore without one.
-- Locally: `docker build -f ci/checks/Dockerfile .` (the platform part, as the workflow runs it). A fleet adds itself as a named context: `--build-context fleet=<fleet> --build-arg CHECKS="--platform --fleet /fleet"`.
+- Locally, and in a fleet's CI: `docker build --output type=cacheonly -f ci/checks/Dockerfile .` (`cacheonly`: the build is the check, and without it each run leaves an image behind; the platform part, as the workflow runs it). A fleet adds itself as a named context: `--build-context fleet=<fleet> --build-arg CHECKS="--platform --fleet /fleet"`.
 
 ### When to re-run what
 

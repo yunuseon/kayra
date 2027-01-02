@@ -3,6 +3,7 @@
 # kayra-version role — which kayra set this server up, last in every host
 # play, so only a setup that got this far records it. kayra passes its own
 # version as kayra_version (-e); `kayra status` and `kayra verify` read it.
+# Beside it the fleet's commit (fleet_commit), which status compares with main.
 # =============================================================================
 
 - name: Create kayra's directory
@@ -16,3 +17,11 @@
     content: "{{ kayra_version }}\n"
     dest: "{{ kayra_dir }}/version"
     mode: "0644"
+
+# kayra plan passes none: a preview would show every new commit as a change.
+- name: Record the fleet's commit this setup ran from
+  ansible.builtin.copy:
+    content: "{{ fleet_commit }}\n"
+    dest: "{{ kayra_dir }}/setup-commit"
+    mode: "0644"
+  when: fleet_commit | default('') | length > 0

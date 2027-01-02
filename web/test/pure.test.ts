@@ -2,11 +2,12 @@ import { describe, expect, test } from "vitest";
 import type { RunEvent, RunState, RunSummary, ServerFacts, Status } from "../../cli/src/clients/wire/contract.gen.ts";
 import { ranked, score } from "../src/fuzzy.ts";
 import { attention, newest, primary, strip, stripLabel } from "../src/overview.ts";
-import { bracket, health, kayra, login, ssh, verdict } from "../src/reach.ts";
+import { bracket, health, kayra, login, ssh, verdict, waiting } from "../src/reach.ts";
 import { href, parse, trail, type Route } from "../src/router.ts";
 import { initialTheme } from "../src/theme.ts";
 import { empty, outcome, reduce } from "../src/run.ts";
 import { styled } from "../src/sgr.ts";
+import { typed } from "../src/typed.ts";
 
 describe("routes", () => {
   test("every page has a URL that parses back to it", () => {
@@ -117,6 +118,7 @@ describe("status cells", () => {
     ssh: { port: 22, state: "refused", ms: null, error: null },
     https: null,
     kayra: { pin: "0.19.0", state: "skipped", version: null, error: null },
+    waiting: { state: "skipped", changes: [], fetched: null, error: null },
   };
   test("an on-demand SSH that is off is a warning, not a failure; no login on a server without one", () => {
     expect(ssh(server)).toMatchObject({ text: "off (refused)", tone: "warn" });
@@ -134,6 +136,14 @@ describe("status cells", () => {
     expect(kayra({ ...open, kayra: { ...open.kayra, state: "unrecorded" } })).toMatchObject({ text: "unrecorded → 0.19.0", tone: "warn" });
     expect(kayra(server)).toMatchObject({ text: "not asked", tone: "muted" });
     expect(health(behind)).toBe("ok");
+  });
+  test("merged changes it has not received are a warning that leaves its health alone", () => {
+    const open = { ...server, ssh: { port: 22, state: "open" as const, ms: 12, error: null } };
+    const change = (title: string) => ({ commit: "1".repeat(40), title } as const);
+    const known = (...titles: readonly string[]) => typed<typeof server>({ ...open, waiting: { state: "known", changes: titles.map(change), fetched: true, error: null } });
+    expect(waiting(known())).toMatchObject({ text: "none", tone: "ok" });
+    expect(waiting(known("a", "b"))).toMatchObject({ text: "2 merged changes", tone: "warn", title: "a\nb" });
+    expect(health(known("a"))).toBe("ok");
   });
   test("a verdict is one bracketed word: behind the pin only when nothing else is wrong", () => {
     const open = { ...server, ssh: { port: 22, state: "open" as const, ms: 12, error: null } };
@@ -164,6 +174,7 @@ describe("the overview", () => {
     ssh: { port: 22, state: "open", ms: 3, error: null },
     https: null,
     kayra: { pin: "0.19.0", state: "recorded", version: "0.19.0", error: null },
+    waiting: { state: "skipped", changes: [], fetched: null, error: null },
     ...change,
   });
 

@@ -3,12 +3,12 @@ guard    shop-prod may be changed from this checkout: FLEET_ROOT=<fleet> bash <k
 guard    shop-prod is in its inventory.ini: grep -qs '^\[servers' <fleet>/servers/shop-prod/inventory.ini
 run      ansible-galaxy collection install -r <kayra>/ansible/requirements.yml >/dev/null
 run      ANSIBLE_CONFIG=<kayra>/ansible/ansible.cfg ANSIBLE_STDOUT_CALLBACK=default ansible-playbook -v -i <fleet>/servers/shop-prod/inventory.ini <kayra>/ansible/playbooks/platform.yml -e server=shop-prod -e server_dir=<fleet>/servers/shop-prod -e domain=shop.example.com -e target=hetzner  # needs shop-prod's secrets.yml
-run      ANSIBLE_CONFIG=<kayra>/ansible/ansible.cfg ANSIBLE_STDOUT_CALLBACK=default ansible-playbook -v -i <fleet>/servers/shop-prod/inventory.ini <kayra>/ansible/playbooks/finish.yml -e server=shop-prod -e server_dir=<fleet>/servers/shop-prod -e domain=shop.example.com -e target=hetzner -e server_kind=platform -e kayra_version=<version> -e kayra_dir=/opt/kayra  # needs shop-prod's secrets.yml
+run      ANSIBLE_CONFIG=<kayra>/ansible/ansible.cfg ANSIBLE_STDOUT_CALLBACK=default ansible-playbook -v -i <fleet>/servers/shop-prod/inventory.ini <kayra>/ansible/playbooks/finish.yml -e server=shop-prod -e server_dir=<fleet>/servers/shop-prod -e domain=shop.example.com -e target=hetzner -e server_kind=platform -e kayra_version=<version> -e kayra_dir=/opt/kayra -e "$(FLEET_ROOT=<fleet> bash <kayra>/scripts/local/fleet-commit.sh)"  # needs shop-prod's secrets.yml
 guard    shop-prod may be changed from this checkout: FLEET_ROOT=<fleet> bash <kayra>/scripts/local/require-main.sh shop-prod
 guard    shop-prod is in its inventory.ini: grep -qs '^\[servers' <fleet>/servers/shop-prod/inventory.ini
 run      ansible-galaxy collection install -r <kayra>/ansible/requirements.yml >/dev/null
 run      ANSIBLE_CONFIG=<kayra>/ansible/ansible.cfg ANSIBLE_STDOUT_CALLBACK=default ansible-playbook -v -i <fleet>/servers/shop-prod/inventory.ini <kayra>/ansible/playbooks/app.yml -e server=shop-prod -e server_dir=<fleet>/servers/shop-prod -e domain=shop.example.com -e '{"app": {"name":"shop","repo":"https://git.example.com/shop.git","ref":"main","path":"."}}'  # needs shop-prod's secrets.yml
 run      ansible-galaxy collection install -r <kayra>/ansible/requirements.yml >/dev/null
-run      ANSIBLE_CONFIG=<kayra>/ansible/ansible.cfg ANSIBLE_STDOUT_CALLBACK=default ansible-playbook -v -i <fleet>/servers/shop-prod/inventory.ini <kayra>/ansible/playbooks/apps-prune.yml -e '{"keep": ["shop"]}'
+run      ANSIBLE_CONFIG=<kayra>/ansible/ansible.cfg ANSIBLE_STDOUT_CALLBACK=default ansible-playbook -v -i <fleet>/servers/shop-prod/inventory.ini <kayra>/ansible/playbooks/apps-prune.yml -e '{"keep": ["shop"]}' -e kayra_dir=/opt/kayra -e "$(FLEET_ROOT=<fleet> bash <kayra>/scripts/local/fleet-commit.sh)"
 run      FLEET_ROOT=<fleet> KAYRA_VERSION=<version> bash <kayra>/scripts/local/verify.sh shop-prod
 --- exit 0

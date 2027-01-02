@@ -4,7 +4,7 @@ import { OperationActions } from "../components/operations.tsx";
 import { Link } from "../components/shell.tsx";
 import { Fact, Header, Section, Tag, Waiting } from "../components/ui.tsx";
 import { attention, primary } from "../overview.ts";
-import { kayra, login, machine, ssh, verdict } from "../reach.ts";
+import { kayra, login, machine, ssh, verdict, waiting } from "../reach.ts";
 import { fleet, recorded, refreshStatus, status } from "../state.ts";
 import { Journal } from "./runs.tsx";
 
@@ -112,6 +112,7 @@ export const ServerView = ({ name }: { readonly name: string }) => {
                   <Fact label="ssh" cell={ssh(seen)} />
                   <Fact label="login" cell={login(seen)} />
                   <Fact label="kayra" cell={kayra(seen)} />
+                  <Fact label="waiting" cell={waiting(seen)} />
                 </dl>
               )}
             </div>

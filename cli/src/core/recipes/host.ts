@@ -3,7 +3,7 @@ import { within } from "../fleet/brand.ts";
 import type { Server } from "../fleet/model.ts";
 import { partOf, run, type Arg, type Plan, type Step } from "../plan/model.ts";
 import { err, flatMap, map, ok } from "../../lib/result.ts";
-import { ansibleEnv, ansiblePath, appSubdomains, certs, collections, fleetEnv, fromMain, inInventory, inventory, latestState, monitorEndpoints, needing, reachable, script, sequence, terraform, withSecrets, withVariables, type Engine } from "./steps.ts";
+import { ansibleEnv, ansiblePath, appSubdomains, certs, collections, fleetCommit, fleetEnv, fromMain, inInventory, inventory, latestState, monitorEndpoints, needing, reachable, script, sequence, terraform, withSecrets, withVariables, type Engine } from "./steps.ts";
 import { apps } from "./apps.ts";
 import { hostSecretsIn, missingSecrets, secretsShape } from "../fleet/secrets.ts";
 import { typed } from "../../lib/typed.ts";
@@ -54,7 +54,7 @@ const playbook = (engine: Engine, server: Server, file: string, roles: Roles, ex
  * the monitor, and the record of which kayra ran). Apart, so that a role of
  * the fleet's never stands in for kayra's own in a play of kayra's.
  */
-const hostPlaybooks = (engine: Engine, server: Server, extra: readonly string[] = []) =>
+const hostPlaybooks = (engine: Engine, server: Server, extra: readonly Arg[], record: readonly Arg[] = []) =>
   Object.freeze([
     ...(server.kind === "custom" ? [] : [playbook(engine, server, ansiblePath(engine, "playbooks", `${server.kind}.yml`), "kayra", extra)]),
     ...(server.hasSetup ? [playbook(engine, server, within(server.dir, "setup.yml"), "fleet", extra)] : []),
@@ -66,6 +66,7 @@ const hostPlaybooks = (engine: Engine, server: Server, extra: readonly string[] 
       "-e",
       `kayra_dir=${server.kayraDir}`,
       ...(server.vars["monitor"] === undefined ? [] : ["-e", monitorEndpoints(engine, server)]),
+      ...record,
       ...extra,
     ]),
   ]);
@@ -89,7 +90,7 @@ export const setup = (engine: Engine, server: Server) =>
       inInventory(server),
       ...reachable(engine, server),
       collections(engine, {}),
-      ...hostPlaybooks(engine, server),
+      ...hostPlaybooks(engine, server, [], ["-e", fleetCommit(engine)]),
     ]),
   ));
 

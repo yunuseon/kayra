@@ -75,7 +75,7 @@ const fixture = async (clients: Clients = { ui: true, api: true }) => {
   const store = server("store", "target: hetzner\ndomain: store.example\napps: [{name: shop, repo: https://git.example/shop.git}]");
   const fleet = { root: fleetRoot(must(absolutePath(dir))), servers: [lab, prod, store] };
   const config = { kayra: kayraRoot(must(absolutePath(engine))), fleet, version: must(kayraVersion("0.0.0-test")), short: (text: string) => text, network: {
-    connect: () => Promise.resolve({ kind: "skipped" as const }), get: () => Promise.resolve({ kind: "skipped" as const }), read: () => Promise.resolve(ok("")),
+    connect: () => Promise.resolve({ kind: "skipped" as const }), get: () => Promise.resolve({ kind: "skipped" as const }), read: () => Promise.resolve(ok([])),
   }, tofu: { state: () => Promise.resolve(ok([])), output: () => Promise.resolve(undefined) } };
   // eslint-disable-next-line functional/immutable-data -- all subprocesses use fixture programs, never real infrastructure tools
   process.env["PATH"] = `${bin}:${path ?? ""}`;

@@ -25,7 +25,7 @@ const fixture = async (elicit: (message: string) => Elicited = (message) => ({ m
   const path = process.env["PATH"];
   mkdirSync(join(engine, "scripts/local"), { recursive: true });
   mkdirSync(bin);
-  ["require-main.sh", "require-latest-state.sh", "home-reach.sh", "certs.sh", "app-check.sh", "verify.sh", "app-manifests.sh"].forEach((name) => { writeFileSync(join(engine, "scripts/local", name), "exit 0\n"); });
+  ["require-main.sh", "require-latest-state.sh", "home-reach.sh", "certs.sh", "app-check.sh", "verify.sh", "app-manifests.sh", "fleet-commit.sh"].forEach((name) => { writeFileSync(join(engine, "scripts/local", name), "exit 0\n"); });
   const program = (name: string, text: string): void => { writeFileSync(join(bin, name), `#!/bin/sh\n${text}\n`, { mode: 0o700 }); };
   program("ansible-galaxy", "exit 0");
   // The fixture servers' files are in no directory: every one is in its inventory.
@@ -45,8 +45,9 @@ const fixture = async (elicit: (message: string) => Elicited = (message) => ({ m
   const fleet = { root: fleetRoot(must(absolutePath(dir))), servers: [lab, prod] };
   const context = contextFor({
     kayra: kayraRoot(must(absolutePath(engine))), fleet, version: must(kayraVersion("0.0.0-test")), here: must(absolutePath(dir)),
-    network: { connect: () => Promise.resolve({ kind: "skipped" as const }), get: () => Promise.resolve({ kind: "skipped" as const }), read: () => Promise.resolve(ok("")) },
+    network: { connect: () => Promise.resolve({ kind: "skipped" as const }), get: () => Promise.resolve({ kind: "skipped" as const }), read: () => Promise.resolve(ok([])) },
     tofu: { state: () => Promise.resolve(ok([])), output: () => Promise.resolve(undefined) },
+    history: { base: () => Promise.resolve({ ref: "HEAD", fetched: true }), since: () => Promise.resolve(ok([])) },
   });
   // eslint-disable-next-line functional/immutable-data -- all subprocesses use fixture programs, never real infrastructure tools
   process.env["PATH"] = `${bin}:${path ?? ""}`;

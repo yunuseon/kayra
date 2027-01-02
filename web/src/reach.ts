@@ -102,6 +102,25 @@ export const kayra = (server: Server) => {
   }
 };
 
+/** The merged changes it has not received; their titles on hover. Not part of its health: it runs as it was set up. */
+export const waiting = (server: Server) => {
+  const { state, changes, error, fetched } = server.waiting;
+  switch (state) {
+    case "pending":
+      return typed<Cell>({ text: "asking", tone: "waiting" });
+    case "known":
+      return changes.length === 0
+        ? typed<Cell>({ text: fetched === false ? "none (origin did not answer)" : "none", tone: "ok" })
+        : typed<Cell>({ text: `${String(changes.length)} merged change${changes.length === 1 ? "" : "s"}`, tone: "warn", title: changes.map(({ title }) => title).join("\n") });
+    case "unrecorded":
+      return typed<Cell>({ text: "unrecorded", tone: "muted", title: "Its last setup recorded no commit; the next one does." });
+    case "unreadable":
+      return typed<Cell>({ text: "unreadable", tone: "bad", ...(error === null ? {} : { title: error }) });
+    case "skipped":
+      return typed<Cell>({ text: "not asked", tone: "muted" });
+  }
+};
+
 /** One word for a server at a glance: up when everything it was asked answered well. */
 export const health = (server: Server | undefined) => {
   if (server === undefined) return typed<Tone | "waiting">("waiting");

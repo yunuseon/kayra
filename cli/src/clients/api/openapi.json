@@ -8330,6 +8330,59 @@
                     "error"
                   ],
                   "additionalProperties": false
+                },
+                "waiting": {
+                  "type": "object",
+                  "properties": {
+                    "state": {
+                      "type": "string",
+                      "enum": [
+                        "pending",
+                        "known",
+                        "unrecorded",
+                        "unreadable",
+                        "skipped"
+                      ]
+                    },
+                    "changes": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "commit": {
+                            "type": "string"
+                          },
+                          "title": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "commit",
+                          "title"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "fetched": {
+                      "type": [
+                        "boolean",
+                        "null"
+                      ]
+                    },
+                    "error": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "state",
+                    "changes",
+                    "fetched",
+                    "error"
+                  ],
+                  "additionalProperties": false
                 }
               },
               "required": [
@@ -8341,7 +8394,8 @@
                 "machine",
                 "ssh",
                 "https",
-                "kayra"
+                "kayra",
+                "waiting"
               ],
               "additionalProperties": false
             }

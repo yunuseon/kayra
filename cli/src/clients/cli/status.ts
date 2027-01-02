@@ -1,6 +1,6 @@
 import { active, bad, ok as fine, type Line, link, muted, pointing, strong, warn } from "../../core/text/spans.ts";
 import { fit, table } from "./text.ts";
-import type { Look, Machine, Pending, Reach, Running } from "../../core/status/model.ts";
+import type { Look, Machine, Pending, Reach, Running, Waiting } from "../../core/status/model.ts";
 import type { KayraVersion } from "../../core/fleet/brand.ts";
 import { authUrl } from "../../core/status/look.ts";
 import { typed } from "../../lib/typed.ts";
@@ -72,9 +72,42 @@ const kayraCell = (running: Running | Pending, pin: KayraVersion, frame: string)
   }
 };
 
-const headings = ["SERVER", "KIND", "TARGET", "DOMAIN", "ADDRESS", "SSH", "HTTPS", "KAYRA", "APPS"];
+/** How many merged changes a setup would bring it. */
+const waitingCell = (changes: Waiting | Pending, frame: string) => {
+  switch (changes.kind) {
+    case "pending":
+      return waiting(frame, "2 changes".length);
+    case "skipped":
+      return typed<Line>([muted("–")]);
+    case "known":
+      return typed<Line>([changes.changes.length === 0 ? fine("none") : warn(plural(changes.changes.length))]);
+    case "unrecorded":
+      return typed<Line>([muted("unrecorded")]);
+    case "unreadable":
+      return typed<Line>([bad("unreadable")]);
+  }
+};
 
-const probed = ["SSH", "HTTPS", "KAYRA"];
+const plural = (count: number) => `${String(count)} change${count === 1 ? "" : "s"}`;
+
+/** As many of a server's waiting changes as are named; the rest are counted. */
+const named = 5;
+
+const waitingNotes = ({ server, waiting: changes }: Look) => {
+  if (changes.kind === "unreadable") return typed<readonly Line[]>([["  ", bad("✗"), " ", strong(server.name), `: what waits for it could not be read: ${changes.reason}`]]);
+  if (changes.kind !== "known" || changes.changes.length === 0) return typed<readonly Line[]>([]);
+  const rest = changes.changes.length - named;
+  return typed<readonly Line[]>([
+    ["  ", warn("!"), " ", strong(server.name), `: ${plural(changes.changes.length)} merged, not on the server yet`],
+    ...changes.changes.slice(0, named).map(({ commit, title }) => typed<Line>(["      ", muted(commit.slice(0, 8)), ` ${title}`])),
+    ...(rest > 0 ? [typed<Line>(["      ", muted(`and ${String(rest)} more`)])] : []),
+    pointing("    ", `kayra ${server.kind === "platform" ? "deploy" : "setup"} ${server.name}`),
+  ]);
+};
+
+const headings = ["SERVER", "KIND", "TARGET", "DOMAIN", "ADDRESS", "SSH", "HTTPS", "KAYRA", "WAITING", "APPS"];
+
+const probed = ["SSH", "HTTPS", "KAYRA", "WAITING"];
 
 const row = (look: Look, frame: string) => {
   const { server } = look;
@@ -87,6 +120,7 @@ const row = (look: Look, frame: string) => {
     sshCell(look.ssh, frame),
     look.https === undefined ? [] : httpsCell(look.https, frame, authUrl(server)),
     kayraCell(look.kayra, look.pin, frame),
+    waitingCell(look.waiting, frame),
     [server.apps.map((app) => app.name).join(", ")],
   ]);
 };
@@ -110,8 +144,11 @@ export const statusView = (looks: readonly Look[], drawing: Drawing) => {
         ] : []),
       ...(look.kayra.kind === "unreadable"
         ? [typed<Line>(["  ", bad("✗"), " ", strong(look.server.name), `: which kayra set it up could not be read: ${look.kayra.reason}`])]
-        : []),
+        : waitingNotes(look)),
     ]),
   );
-  return typed<readonly Line[]>([...table(fit(rows, drawing.room, [shown.length - 1, shown.indexOf(3)])), ...(notes.length === 0 ? [] : [[], ...notes])]);
+  const stale = looks.some(({ waiting: changes }) => changes.kind === "known" && !changes.fetched)
+    ? [typed<Line>(["  ", warn("!"), " origin did not answer: compared with the main this checkout last fetched"])]
+    : [];
+  return typed<readonly Line[]>([...table(fit(rows, drawing.room, [shown.length - 1, shown.indexOf(3)])), ...(notes.length + stale.length === 0 ? [] : [[], ...notes, ...stale])]);
 };

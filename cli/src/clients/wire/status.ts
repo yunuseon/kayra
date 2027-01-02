@@ -7,7 +7,7 @@ const error = (reach: Reach | Pending) => ("code" in reach ? reach.code : null);
 
 /** `kayra status --json`: the shape cli.md documents. */
 export const statusJson = (looks: readonly Look[]) => ({
-  servers: looks.map(({ server, machine, ssh, https, kayra, pin }) => ({
+  servers: looks.map(({ server, machine, ssh, https, kayra, waiting, pin }) => ({
     name: server.name,
     kind: server.kind,
     target: server.target,
@@ -35,6 +35,12 @@ export const statusJson = (looks: readonly Look[]) => ({
       state: kayra.kind,
       version: kayra.kind === "recorded" ? kayra.version : null,
       error: kayra.kind === "unreadable" ? kayra.reason : null,
+    },
+    waiting: {
+      state: waiting.kind,
+      changes: waiting.kind === "known" ? waiting.changes.map(({ commit, title }) => ({ commit, title })) : [],
+      fetched: waiting.kind === "known" ? waiting.fetched : null,
+      error: waiting.kind === "unreadable" ? waiting.reason : null,
     },
   })),
 } as const);

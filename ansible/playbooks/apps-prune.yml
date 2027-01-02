@@ -31,3 +31,11 @@
       vars:
         registered: "{{ registrations.files | map(attribute='path') | map('basename') | map('regex_replace', '\\.json$', '') | list }}"
       changed_when: true
+
+    # Last, so only an apps run that got this far records it (kayra status).
+    - name: Record the fleet's commit the apps were registered from
+      ansible.builtin.copy:
+        content: "{{ fleet_commit }}\n"
+        dest: "{{ kayra_dir }}/apps-commit"
+        mode: "0644"
+      when: fleet_commit | length > 0

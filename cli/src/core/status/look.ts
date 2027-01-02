@@ -1,8 +1,9 @@
 import { host, kayraVersion, sshDefaultPort, within, type KayraVersion } from "../fleet/brand.ts";
 import type { Fleet, Server } from "../fleet/model.ts";
-import { isMachine, type Look, type Machine, type Pending, type Reach, type Running, type Watched } from "./model.ts";
-import type { Network, Tofu } from "./ports.ts";
-import type { Result } from "../../lib/result.ts";
+import { isMachine, type Look, type Machine, type Pending, type Reach, type Running, type Waiting, type Watched } from "./model.ts";
+import type { Base, History, Network, Tofu } from "./ports.ts";
+import { map, type Result } from "../../lib/result.ts";
+import { waitingOf } from "./waiting.ts";
 import { typed } from "../../lib/typed.ts";
 
 /** The inventory names the address: hand-written at home, written by provision elsewhere. */
@@ -30,7 +31,7 @@ const pending: Pending = { kind: "pending" };
 
 const skipped: Reach = { kind: "skipped" };
 
-const notAsked: Running = { kind: "skipped" };
+const notAsked = { kind: "skipped" } as const satisfies Running & Waiting;
 
 /** What the server's version file holds, as a version: none where setup never recorded one. */
 const running = (read: Result<string, string>) => {
@@ -41,25 +42,35 @@ const running = (read: Result<string, string>) => {
   return version.ok ? typed<Running>({ kind: "recorded", version: version.value }) : typed<Running>({ kind: "unreadable", reason: version.error });
 };
 
-/** Which kayra set the server up, once SSH answered: its version file, over SSH as the inventory says. */
-const recorded = (server: Server, network: Network, ssh: Reach) =>
+type Records = { readonly version: string; readonly setup: string; readonly apps: string };
+
+/** What kayra recorded on the server, once SSH answered: its files, in one login, as the inventory says; undefined where nothing was asked. */
+const recorded = async (server: Server, network: Network, ssh: Reach) =>
   ssh.kind === "open" && server.inventory !== undefined
-    ? network.read(server.inventory, server.versionFile).then(running)
-    : Promise.resolve(notAsked);
+    ? map(
+        await network.read(server.inventory, [server.versionFile, server.commitFiles.setup, server.commitFiles.apps]),
+        ([version = "", setup = "", apps = ""]) => typed<Records>({ version, setup, apps }),
+      )
+    : undefined;
 
 const at =
   (index: number, change: Partial<Look>) =>
   (looks: readonly Look[]) =>
     typed<readonly Look[]>(looks.map((look, each) => (each === index ? { ...look, ...change } : look)));
 
-/** What the network answers: SSH, then the version file once SSH is open; on a platform server, Authelia's health. */
-const probes = (server: Server, index: number, machine: Promise<Machine>, network: Network) => {
+/** The fleet's history, and what servers are compared with: asked of origin once for all of them. */
+type Compared = { readonly history: History; readonly base: Promise<Base> };
+
+/** What the network answers: SSH, then kayra's records once SSH is open; on a platform server, Authelia's health. */
+const probes = (server: Server, index: number, machine: Promise<Machine>, network: Network, { history, base }: Compared) => {
   const ssh = machine.then((found) =>
     found.kind === "found" && found.address !== undefined ? network.connect(found.address, sshPort(server)) : skipped,
   );
+  const records = ssh.then((answer) => recorded(server, network, answer));
   return typed<Watched["updates"]>([
     ssh.then((answer) => at(index, { ssh: answer })),
-    ssh.then((answer) => recorded(server, network, answer)).then((answer) => at(index, { kayra: answer })),
+    records.then((read) => at(index, { kayra: read === undefined ? notAsked : running(map(read, ({ version }) => version)) })),
+    records.then(async (read) => at(index, { waiting: read === undefined ? notAsked : await waitingOf(server, read, history, base) })),
     ...(server.kind === "platform" ? [network.get(`${authUrl(server)}api/health`).then((answer) => at(index, { https: answer }))] : []),
   ]);
 };
@@ -67,20 +78,21 @@ const probes = (server: Server, index: number, machine: Promise<Machine>, networ
 /**
  * Every server as far as the fleet's files tell, and the answers still to
  * come, each an update to it: OpenTofu's state where no inventory names the
- * address, then a TCP connect to SSH and, once it is open, the version file
- * its setup wrote, over SSH; on platform servers HTTPS on auth.<domain>
+ * address, then a TCP connect to SSH and, once it is open, what its setup
+ * recorded, over SSH, and the merged changes since; on platform servers HTTPS on auth.<domain>
  * (Authelia's health), all at once. Without a network (--offline), only
  * OpenTofu.
  */
-export const look = (fleet: Fleet, pin: KayraVersion, tofu: Tofu, network: Network | undefined) =>
-  fleet.servers.reduce<Watched>(
+export const look = (fleet: Fleet, pin: KayraVersion, tofu: Tofu, network: Network | undefined, history: History) => {
+  const compared = network === undefined ? undefined : typed<Compared>({ history, base: history.base() });
+  return fleet.servers.reduce<Watched>(
     (so, server, index) => {
       const known = listed(server);
       const machine = known === undefined ? provisioned(server, tofu) : Promise.resolve(known);
       const platform = server.kind === "platform";
       const updates = [
         ...(known === undefined ? [machine.then((answer) => at(index, { machine: answer }))] : []),
-        ...(network === undefined ? [] : probes(server, index, machine, network)),
+        ...(network === undefined || compared === undefined ? [] : probes(server, index, machine, network, compared)),
       ];
       const first: Look = {
         server,
@@ -88,9 +100,11 @@ export const look = (fleet: Fleet, pin: KayraVersion, tofu: Tofu, network: Netwo
         ssh: network === undefined ? skipped : pending,
         https: platform ? (network === undefined ? skipped : pending) : undefined,
         kayra: network === undefined ? notAsked : pending,
+        waiting: network === undefined ? notAsked : pending,
         pin,
       };
       return { initial: [...so.initial, first], updates: [...so.updates, ...updates] } as const;
     },
     { initial: [], updates: [] },
   );
+};

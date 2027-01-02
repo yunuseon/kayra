@@ -2,6 +2,6 @@
 {"argv":["bash","<kayra>/scripts/local/home-reach.sh","box"],"env":{"FLEET_ROOT":"<fleet>"}}
 {"argv":["ansible-galaxy","collection","install","-r","<kayra>/ansible/requirements.yml"],"env":{}}
 {"argv":["ansible-playbook","-i","<fleet>/servers/box/inventory.ini","<fleet>/servers/box/setup.yml","-e","server=box","-e","server_dir=<fleet>/servers/box","-e","domain=example.com","-e","target=home"],"env":{"ANSIBLE_CONFIG":"<kayra>/ansible/ansible.cfg","ANSIBLE_ROLES_PATH":"<fleet>/roles:<kayra>/ansible/roles"}}
-{"argv":["ansible-playbook","-i","<fleet>/servers/box/inventory.ini","<kayra>/ansible/playbooks/finish.yml","-e","server=box","-e","server_dir=<fleet>/servers/box","-e","domain=example.com","-e","target=home","-e","server_kind=custom","-e","kayra_version=<version>","-e","kayra_dir=/data/.kayra"],"env":{"ANSIBLE_CONFIG":"<kayra>/ansible/ansible.cfg"}}
+{"argv":["ansible-playbook","-i","<fleet>/servers/box/inventory.ini","<kayra>/ansible/playbooks/finish.yml","-e","server=box","-e","server_dir=<fleet>/servers/box","-e","domain=example.com","-e","target=home","-e","server_kind=custom","-e","kayra_version=<version>","-e","kayra_dir=/data/.kayra","-e","fleet_commit="],"env":{"ANSIBLE_CONFIG":"<kayra>/ansible/ansible.cfg"}}
 --- stdout
 --- exit 0

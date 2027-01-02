@@ -250,7 +250,7 @@ checkout not yet cloned there. A key `app.yml` does not declare is refused.
 | Command | What it does |
 |---|---|
 | `kayra init [dir] [--server NAME] [--domain DOMAIN]` | Where there is no fleet yet: one with a local test server (Multipass; `lab`, `lab.test`), its secrets generated, this kayra pinned. Keeps a `package.json` that is there, adds to a `.gitignore`, and refuses a directory inside a fleet. Touches no server; see [getting started](../../start/getting-started/) |
-| `kayra status [--offline] [--json]` | Every server: where it is, whether its SSH answers, which kayra set it up and, on a platform server, its login. See below |
+| `kayra status [--offline] [--json]` | Every server: where it is, whether its SSH answers, which kayra set it up, which merged changes it has not received and, on a platform server, its login. See below |
 | `kayra validate [server] [--json]` | The fleet beyond its schemas: secrets, read without their key (those the platform's login needs are there; unknown keys must be helpers `vars.yml` uses; encrypted to exactly the recipients `.sops.yaml` names), each app's `app.yml` against the fleet's values, and that each redirect leads to a host an app serves. Exits 1 on a problem |
 | `kayra doctor` | Check that this machine can run every command on every server: tools (`sops`, and `age-plugin-se` where a key lives in the Secure Enclave), each `age_key_file`, app repositories, home servers' SSH |
 | `kayra certs <domain> [subdomain…]` | mkcert certificates for local development |
@@ -259,10 +259,15 @@ checkout not yet cloned there. A key `app.yml` does not declare is refused.
 ## The fleet at a glance
 
 ```
-SERVER  KIND      TARGET   DOMAIN                    ADDRESS          SSH        HTTPS      KAYRA          APPS
-atom    platform  home     atom.home.example.com     192.168.1.250    open 35ms  200 101ms  1.2.3          wiki
-gate    custom    hetzner  example.com               203.0.113.7      open 34ms             1.2.2 → 1.2.3
-box     custom    home     example.com               192.168.1.141    off                   –
+SERVER  KIND      TARGET   DOMAIN                    ADDRESS          SSH        HTTPS      KAYRA          WAITING    APPS
+atom    platform  home     atom.home.example.com     192.168.1.250    open 35ms  200 101ms  1.2.3          none       wiki
+gate    custom    hetzner  example.com               203.0.113.7      open 34ms             1.2.2 → 1.2.3  2 changes
+box     custom    home     example.com               192.168.1.141    off                   –              –
+
+  ! gate: 2 changes merged, not on the server yet
+      4f0c2b19 gate: a route for the wiki (#41)
+      a91be377 Update caddy to 2.11 (#39)
+    → kayra setup gate
 ```
 
 - **ADDRESS** is the server's `inventory.ini` where there is one (hand-written
@@ -289,6 +294,17 @@ box     custom    home     example.com               192.168.1.141    off       
   under the table; `–` where nothing was asked (SSH not open, no
   `inventory.ini` to log in with). An SSH login costs a handshake per server,
   all at once, after the TCP probe.
+- **WAITING** counts the fleet's merged changes the server has not received.
+  Every `kayra setup` and `kayra apps` records the fleet's commit it ran from
+  (beside the version, `setup-commit` and `apps-commit`); status fetches
+  `origin`'s `main` and counts what changed since in the server's own folder,
+  `servers/defaults.yml` and the roles its `setup.yml` uses. A merged pull
+  request is one change. Left out: `terraform/` (`kayra plan` compares that)
+  and the kayra pin (the column before). `none` means the last setup had
+  everything; it does not say that nobody changed the server by hand.
+  `unrecorded` is a server whose last setup, or apps run, recorded no commit.
+  Where `origin` does not answer, the `main` this checkout last fetched counts,
+  and a line says so.
 - Every server is asked at once. On a terminal the table is there at once and
   its cells fill in as the answers arrive, and the domains are links (iTerm2,
   WezTerm, Ghostty, VS Code); piped, it is printed once, plain. `--offline`
@@ -326,7 +342,8 @@ one only in a release that says so.
       "machine": { "state": "found", "address": "192.168.1.250", "from": "inventory", "reason": null },
       "ssh": { "port": 22, "state": "open", "ms": 35, "error": null },
       "https": { "url": "https://auth.atom.home.example.com/api/health", "state": "answered", "status": 200, "ms": 101, "error": null },
-      "kayra": { "pin": "1.2.3", "state": "recorded", "version": "1.2.3", "error": null }
+      "kayra": { "pin": "1.2.3", "state": "recorded", "version": "1.2.3", "error": null },
+      "waiting": { "state": "known", "changes": [], "fetched": true, "error": null }
     }
   ]
 }
@@ -338,6 +355,7 @@ one only in a release that says so.
 | `ssh.state`, `https.state` | `open` (SSH) or `answered` (HTTPS, with `status`), both with `ms`; `refused`, `no-answer`, `unreachable`, `unknown-host`, `bad-certificate` and `failed` (with Node's code in `error`); `skipped` when there is nothing to ask (no address, `--offline`) |
 | `https` | `null` on a server that is not a platform |
 | `kayra` | `pin`: the kayra that runs, the one the fleet pins. `state`: `recorded` (`version`: the kayra that last set the server up), `unrecorded` (set up by a kayra from before servers recorded it), `unreadable` (`error`: SSH's reason, or what the file holds instead), `skipped` (SSH not open, no inventory, `--offline`) |
+| `waiting` | `state`: `known` (`changes`: each `commit` and `title`, newest first; `fetched`: whether `origin` answered), `unrecorded`, `unreadable` (`error`), `skipped` |
 
 ```json
 {

@@ -1,14 +1,14 @@
 import type { AppName } from "../fleet/brand.ts";
 import type { Server } from "../fleet/model.ts";
-import { partOf, type Plan, run, type RunStep } from "../plan/model.ts";
+import { type Arg, partOf, type Plan, run, type RunStep } from "../plan/model.ts";
 import { err, map, ok } from "../../lib/result.ts";
-import { ansibleEnv, ansiblePath, collections, fromMain, inInventory, inventory, withSecrets, type Engine } from "./steps.ts";
+import { ansibleEnv, ansiblePath, collections, fleetCommit, fromMain, inInventory, inventory, withSecrets, type Engine } from "./steps.ts";
 import { sshTo } from "./ssh.ts";
 import { typed } from "../../lib/typed.ts";
 
 /** Register every app in server.yml, then remove the rest (their data kept). */
 export const apps = (engine: Engine, server: Server) => {
-  const playbook = (title: string, name: string, ...extra: readonly string[]) =>
+  const playbook = (title: string, name: string, ...extra: readonly Arg[]) =>
     run(title, ["ansible-playbook", "-i", inventory(server), ansiblePath(engine, "playbooks", name), ...extra], ansibleEnv(engine, {}));
   return ok<Plan>(
     partOf("apps", [
@@ -37,6 +37,10 @@ export const apps = (engine: Engine, server: Server) => {
               "apps-prune.yml",
               "-e",
               `{"keep": ${JSON.stringify(server.apps.map((app) => app.name))}}`,
+              "-e",
+              `kayra_dir=${server.kayraDir}`,
+              "-e",
+              fleetCommit(engine),
             ),
           ]
         : []),

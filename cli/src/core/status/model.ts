@@ -1,6 +1,6 @@
 import type { Server } from "../fleet/model.ts";
 import type { Update } from "./updates.ts";
-import type { Host, KayraVersion, Milliseconds } from "../fleet/brand.ts";
+import type { CommitId, Host, KayraVersion, Milliseconds } from "../fleet/brand.ts";
 
 /** Where a server's machine is, as this checkout knows it: its inventory.ini, else OpenTofu's state. */
 export type Machine =
@@ -34,6 +34,19 @@ export type Running =
   /** Nothing to ask: SSH not open, no inventory to log in with, or --offline. */
   | { readonly kind: "skipped" };
 
+/** A change on the fleet's main: a merged pull request, or a commit made there; `at` in seconds since 1970. */
+export type Change = { readonly commit: CommitId; readonly at: number; readonly title: string };
+
+/** The merged changes to a server's files that no setup (or apps run) has brought to it. */
+export type Waiting =
+  /** `fetched` is false where origin did not answer: compared with the main this checkout last saw. */
+  | { readonly kind: "known"; readonly changes: readonly Change[]; readonly fetched: boolean }
+  /** Set up by a kayra from before servers recorded the fleet's commit, or from a fleet without git. */
+  | { readonly kind: "unrecorded" }
+  /** SSH failed, or this checkout does not hold the commit. */
+  | { readonly kind: "unreadable"; readonly reason: string }
+  | { readonly kind: "skipped" };
+
 export type Pending = { readonly kind: "pending" };
 
 /** Every state a probe's cell can be in, as the API names them. */
@@ -41,6 +54,9 @@ export const reachStates = ["pending", "open", "answered", "refused", "no-answer
 
 /** Every state the running kayra's cell can be in. */
 export const runningStates = ["pending", "recorded", "unrecorded", "unreadable", "skipped"] as const satisfies readonly (Running | Pending)["kind"][];
+
+/** Every state the waiting changes' cell can be in. */
+export const waitingStates = ["pending", "known", "unrecorded", "unreadable", "skipped"] as const satisfies readonly (Waiting | Pending)["kind"][];
 
 /** Every state a machine's cell can be in. */
 export const machineStates = ["pending", "found", "not-provisioned", "no-machine", "unreadable"] as const satisfies readonly (Machine | Pending)["kind"][];
@@ -54,6 +70,8 @@ export type Look = {
   readonly https: Reach | Pending | undefined;
   /** Which kayra set it up, read over SSH once SSH is open. */
   readonly kayra: Running | Pending;
+  /** What main holds for it that it does not run yet. */
+  readonly waiting: Waiting | Pending;
   /** The kayra this is, the one the fleet pins: what a setup now would record. */
   readonly pin: KayraVersion;
 };

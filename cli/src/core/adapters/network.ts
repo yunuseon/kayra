@@ -27,7 +27,7 @@ const since = (started: number) => milliseconds(Math.round(performance.now() - s
 
 /**
  * The network, as status asks it: a TCP connect, an HTTPS GET, each given up
- * after `ms`, every answer a Reach, never an exception; and a file read over
+ * after `ms`, every answer a Reach, never an exception; and files read over
  * SSH, which never asks (no password, no host key to confirm: rebuilt servers
  * come back with new ones) and is given up after three times `ms`.
  */
@@ -75,16 +75,16 @@ export const network = (ms: number) => {
         asked.end();
       });
     },
-    read: (inventory, path) =>
+    read: (inventory, paths) =>
       new Promise((resolve) => {
         const [program, ...args] = sshArgv(
           inventory,
           ["-o", "BatchMode=yes", "-o", `ConnectTimeout=${String(Math.ceil(ms / 1000))}`, "-o", "StrictHostKeyChecking=no", "-o", "UserKnownHostsFile=/dev/null", "-o", "LogLevel=ERROR"],
-          [`cat ${quote(path)} 2>/dev/null || true`],
+          [paths.map((path) => `cat ${quote(path)} 2>/dev/null; printf '\\0'`).join("; ")],
         );
         execFile(program, args, { timeout: ms * 3, killSignal: "SIGKILL" }, (error, stdout, stderr) => {
           const said = stderr.trim().split("\n").at(-1) ?? "";
-          if (error === null) resolve(ok(stdout));
+          if (error === null) resolve(ok(Object.freeze(paths.map((_, index) => stdout.split("\0")[index] ?? ""))));
           else resolve(err(error.killed ? "no answer" : said === "" ? `ssh exited ${String(error.code ?? "")}` : said));
         });
       }),

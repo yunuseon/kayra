@@ -26,6 +26,7 @@ export const files = (name: string, descriptor: string, overrides: Partial<Serve
     secrets: `authelia_session_secret: ${sealedText}\nauthelia_storage_encryption_key: ${sealedText}\nauthelia_users:\n    lab:\n        displayname: ${sealedText}\n        email: ${sealedText}\n        password: ${sealedText}\n        groups:\n            - ${sealedText}\nsops:\n    age:\n        - recipient: age1test\n`,
     inventory: `[servers]\n${name} ansible_host=192.0.2.9 ansible_user=deploy ansible_ssh_private_key_file=/keys/${name}\n`,
     setup: undefined,
+    roles: [],
     hasTerraform: true,
     appValues: [],
     ...overrides,

@@ -1,6 +1,6 @@
 import type { RunState, RunSummary, ServerFacts } from "../../cli/src/clients/wire/contract.gen.ts";
 import type { Draft } from "./operations.ts";
-import { health, kayra, login, machine, ssh, type Cell, type Server } from "./reach.ts";
+import { health, kayra, login, machine, ssh, type Cell, type Server, waiting } from "./reach.ts";
 import type { Route } from "./router.ts";
 import { typed } from "./typed.ts";
 
@@ -77,7 +77,22 @@ const reachNotes = (facts: ServerFacts, server: Server) => {
           }),
         ]
       : [];
-  return Object.freeze([...down, ...off, ...behind]);
+  const { changes } = server.waiting;
+  const undeployed =
+    changes.length > 0
+      ? [
+          typed<Note>({
+            tone: "warn",
+            title: `${facts.name}: ${waiting(server).text} not on the server yet`,
+            text: changes.map(({ title }) => title).slice(0, 3).join(" · "),
+            remedies:
+              command === undefined
+                ? [page]
+                : [{ kind: "run", label: `${command} ${facts.name}`, draft: { name: command, input: { server: facts.name } } }, page],
+          }),
+        ]
+      : [];
+  return Object.freeze([...down, ...off, ...behind, ...undeployed]);
 };
 
 /** What needs the operator, the worst first: servers that do not answer, last runs that failed, warnings, runs still going. */

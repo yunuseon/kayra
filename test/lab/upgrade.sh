@@ -22,10 +22,11 @@
 #      answer its check: each fails, and the release before it runs again
 #   5  kayra app rollback to the first release after the upgrade; the
 #      registry GC; kayra verify
-#   5a two images whose files are alike in path, size and time: each gets its own;
-#   5b the deployer killed in the middle of a deploy: it finishes it when it is
-#      back; 5c a full disk: the deploy is refused, what runs keeps running;
-#      5d a reboot: everything runs again
+#   5a kayra status names the merged change the server lacks, and only that;
+#   5b two images whose files are alike in path, size and time: each gets its own;
+#   5c the deployer killed in the middle of a deploy: it finishes it when it is
+#      back; 5d a full disk: the deploy is refused, what runs keeps running;
+#      5e a reboot: everything runs again
 #   6  webhooks: false with a short deploy_poll: verify sees no /hook, and a
 #      push nobody announces deploys by the poll alone
 #   7  the server's own setup.yml, with a role, a setting and a secret of the
@@ -290,6 +291,12 @@ first_deploy() {
 
 # ── 2: the upgrade ──────────────────────────────────────────────────────────
 step "2  the upgrade to this checkout ($(git -C "$KAYRA_ROOT" rev-parse --short HEAD))"
+# In git, as a fleet is: what setup and apps record, kayra status compares with.
+printf 'node_modules/\n.cache/\nterraform.tfstate*\n.terraform/\n' > .gitignore
+fleet_commit() { git add -A && git -c user.name=lab -c user.email=lab@example.com -c commit.gpgsign=false commit -qm "$1"; }
+git init -q -b main
+fleet_commit "the lab's fleet"
+waiting() { kayra_cmd status --json 2>> "$log" | jq -c '.servers[0].waiting | [.state, (.changes | map(.title))]'; }
 rm -rf node_modules/@yunuseon/kayra
 ln -s "$KAYRA_ROOT" node_modules/@yunuseon/kayra
 if [ -f "$legacy_providers" ]; then
@@ -490,8 +497,20 @@ kayra_cmd app logs "$server" expiry | grep "the certificate of www.* runs out on
 echo "✓ the expiry job read what runs out"
 kayra_cmd verify "$server" || die "kayra verify after the scenario"
 
-# ── 5a: two directories whose files only differ in content ──────────────────
-step "5a an image is built from its own directory's files"
+step "5a kayra status: what is merged and not on the server yet"
+# The apps run and the setup it checks may be from different commits; deploy brings both to this one.
+git diff --quiet || fleet_commit "what the steps above changed"
+upgrade deploy
+[ "$(waiting)" = '["known",[]]' ] || die "changes wait for a server that was just deployed: $(waiting)"
+echo "# a change of the operator's" >> "servers/${server}/vars.yml"
+fleet_commit "a setting, merged"
+echo "not for this server" > README.md
+fleet_commit "a change for no server"
+[ "$(waiting)" = '["known",["a setting, merged"]]' ] || die "kayra status does not name the one merged change: $(waiting)"
+echo "✓ kayra status names the merged change the server lacks, and only that"
+
+# ── 5b: two directories whose files only differ in content ──────────────────
+step "5b an image is built from its own directory's files"
 multipass exec "$vm_name" -- sudo docker exec -i platform-builder-1 bash -euo pipefail -s >> "$log" 2>&1 <<'EOF' || die "building the two images"
 root="$(mktemp -d)"
 cd "$root"
@@ -520,7 +539,7 @@ for name in left right; do
 done
 echo "✓ two files alike but for their content each reach their own image"
 
-# ── 5b–5d: what goes wrong around a deploy ─────────────────────────────────
+# ── 5c–5e: what goes wrong around a deploy ─────────────────────────────────
 # Waits until the app's last run is a success newer than $1; prints its line.
 await_success() {
     local before="$1" line
@@ -533,7 +552,7 @@ await_success() {
 }
 on_vm() { multipass exec "$vm_name" -- sudo "$@"; }
 
-step "5b the deployer dies in the middle of a deploy"
+step "5c the deployer dies in the middle of a deploy"
 yq -i '.services.web.healthcheck = {"test": ["CMD", "sleep", "20"], "interval": "1s", "timeout": "40s"}' "${repo}/deploy/compose.yml"
 echo killed > "${repo}/web/index.html"
 commit "slow to get healthy"
@@ -550,7 +569,7 @@ ctl runs sample | sed -n 2p | grep -q " failure " || die "the interrupted run is
 expect_serves killed
 echo "✓ the deployer came back and finished the deploy it had been killed in"
 
-step "5c the server's disk is full"
+step "5d the server's disk is full"
 on_vm sh -c 'fallocate -l "$(( ($(df --output=avail -B1 / | tail -1)) - 300 * 1048576 ))" /var/lab-fill'
 yq -i 'del(.services.web.healthcheck)' "${repo}/deploy/compose.yml"
 echo roomy > "${repo}/web/index.html"
@@ -573,7 +592,7 @@ run="$(await_success "$before")"
 expect_serves roomy
 echo "✓ a full disk refused the deploy and nothing else; with room again the same commit deployed"
 
-step "5d the server reboots"
+step "5e the server reboots"
 multipass restart "$vm_name" >> "$log" 2>&1 || die "multipass restart"
 for _ in $(seq 1 60); do [ "$(serves || true)" = roomy ] && break; sleep 3; done
 expect_serves roomy

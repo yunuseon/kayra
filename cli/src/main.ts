@@ -28,6 +28,7 @@ import { network } from "./core/adapters/network.ts";
 import { render } from "./core/plan/describe.ts";
 import type { Plan } from "./core/plan/model.ts";
 import { err, flatMap, map, ok } from "./lib/result.ts";
+import { history } from "./core/adapters/git.ts";
 import { explain } from "./clients/cli/explain.ts";
 import { draw } from "./clients/cli/views.ts";
 import { bad, muted, strong } from "./core/text/spans.ts";
@@ -102,7 +103,7 @@ const short = shortener([
   ...(found.ok ? [[fleet.root, "<fleet>"] as const] : []),
   [homedir(), "~"],
 ]);
-const context = contextFor({ kayra, fleet: fleet, version, here: here.value, network: network(2_000), tofu: opentofu });
+const context = contextFor({ kayra, fleet: fleet, version, here: here.value, network: network(2_000), tofu: opentofu, history: history(fleet.root, 10_000) });
 if (args.command.name === "mcp") {
   // stdout is the protocol: nothing else may write there, and every step's output is piped.
   if (!found.ok) fail(found.error);

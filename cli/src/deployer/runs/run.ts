@@ -28,6 +28,8 @@ export type Effects = {
   /** The platform's routes file, written into that directory once the app's files are admitted. */
   readonly writeRoutes: (cwd: string, content: string) => Promise<void>;
   readonly record: (app: App, commit: Sha, images: string) => Promise<void>;
+  /** What the server's disk still takes, in bytes. */
+  readonly diskFree: () => number;
   /** The newest release on record: what ran last and was ready. */
   readonly lastRelease: (app: App) => Sha | undefined;
   /** The last lines of the app's containers, into the run's log: a failed release's are gone once another replaces it. */
@@ -52,6 +54,9 @@ export type Outcome = {
   readonly urls?: readonly string[];
   readonly checks?: readonly Check[];
 };
+
+/** A build, its push and its pull need room, and a disk that fills up in between takes the running apps with it. */
+const roomNeeded = 1_073_741_824;
 
 /** How often, and how far apart, a URL is asked before it counts as not ready: a minute. */
 const tries = 30;
@@ -198,6 +203,14 @@ export const deploy = async (app: App, ref: string, site: Site, fx: Effects) => 
   }
   const sha = commit.value;
   fx.log(`── ${ref} is ${sha}`);
+
+  const free = fx.diskFree();
+  if (free < roomNeeded) {
+    const error = `the server's disk is full: ${String(Math.floor(free / 1_048_576))} MiB free, a deploy needs ${String(roomNeeded / 1_048_576)} (kayra job <server> gc clears old images)`;
+    fx.log(error);
+    await fx.status(app, sha, "kayra/build", "failure", "The server's disk is full");
+    return typed<Outcome>({ ok: false, sha, error });
+  }
 
   await fx.status(app, sha, "kayra/build", "pending", "Building images");
   const raw = await fx.prepare(app, sha);

@@ -23,6 +23,9 @@
 #   5  kayra app rollback to the first release after the upgrade; the
 #      registry GC; kayra verify
 #   5a two images whose files are alike in path, size and time: each gets its own;
+#   5b the deployer killed in the middle of a deploy: it finishes it when it is
+#      back; 5c a full disk: the deploy is refused, what runs keeps running;
+#      5d a reboot: everything runs again
 #   6  webhooks: false with a short deploy_poll: verify sees no /hook, and a
 #      push nobody announces deploys by the poll alone
 #   7  the server's own setup.yml, with a role, a setting and a secret of the
@@ -33,7 +36,7 @@
 # The fleet lives in a temp directory, never in a real one; the app's
 # repository is served to the VM over HTTP from this Mac. Runs on the
 # operator's Mac (Multipass, mkcert, OpenTofu, Ansible, Node, python3), about
-# 15 minutes. After a full pass the VM is destroyed (unless --keep); after a
+# 20 minutes. After a full pass the VM is destroyed (unless --keep); after a
 # failure it is kept, with the fleet and the log, for a look.
 # =============================================================================
 set -euo pipefail
@@ -509,6 +512,66 @@ for name in left right; do
     [ "$got" = "$(printf '%.4s' "${name}----")" ] || die "labctx/${name} was built with '${got}'"
 done
 echo "✓ two files alike but for their content each reach their own image"
+
+# ── 5b–5d: what goes wrong around a deploy ─────────────────────────────────
+# Waits until the app's last run is a success newer than $1; prints its line.
+await_success() {
+    local before="$1" line
+    for _ in $(seq 1 40); do
+        line="$(newest_run)"
+        case "$line" in "$before"|"") ;; *" success "*) echo "$line"; return 0 ;; esac
+        sleep 5
+    done
+    die "no run succeeded after: ${before}; the newest is ${line}"
+}
+on_vm() { multipass exec "$vm_name" -- sudo "$@"; }
+
+step "5b the deployer dies in the middle of a deploy"
+yq -i '.services.web.healthcheck = {"test": ["CMD", "sleep", "20"], "interval": "1s", "timeout": "40s"}' "${repo}/deploy/compose.yml"
+echo killed > "${repo}/web/index.html"
+commit "slow to get healthy"
+before="$(newest_run)"
+push_hook
+for _ in $(seq 1 100); do
+    on_vm sh -c 'grep -q "\"state\":\"running\".*\"replaced\":true" "$(ls -d /opt/platform/runs/sample/*/ | tail -1)meta.json"' && break
+    sleep 1
+done
+on_vm sh -c 'kill -9 "$(docker inspect -f "{{.State.Pid}}" platform-deployer-1)"'
+run="$(await_success "$before")"
+case "$run" in *" restore "*) ;; *) die "the interrupted deploy was not resumed by the deployer itself: ${run}" ;; esac
+ctl runs sample | sed -n 2p | grep -q " failure " || die "the interrupted run is not on record as failed"
+expect_serves killed
+echo "✓ the deployer came back and finished the deploy it had been killed in"
+
+step "5c the server's disk is full"
+on_vm sh -c 'fallocate -l "$(( ($(df --output=avail -B1 / | tail -1)) - 300 * 1048576 ))" /var/lab-fill'
+yq -i 'del(.services.web.healthcheck)' "${repo}/deploy/compose.yml"
+echo roomy > "${repo}/web/index.html"
+commit "needs room"
+before="$run"
+push_hook
+run="$(await_run "$before")"
+[ "$(state_of "$run")" = failure ] || die "a deploy on a full disk: ${run}"
+kayra_cmd app logs "$server" sample | grep -q "the server's disk is full" || die "the run does not say the disk is full"
+expect_serves killed
+# Not a byte left, and the deployer starts: it must come up and leave what runs alone.
+on_vm sh -c 'dd if=/dev/zero of=/var/lab-fill-rest bs=1M 2>/dev/null || true; docker restart platform-deployer-1 >/dev/null'
+sleep 40
+[ "$(on_vm docker inspect -f '{{.State.Status}} {{.RestartCount}}' platform-deployer-1)" = "running 0" ] || die "the deployer does not survive a full disk"
+expect_serves killed
+on_vm rm -f /var/lab-fill /var/lab-fill-rest
+before="$(newest_run)"
+push_hook
+run="$(await_success "$before")"
+expect_serves roomy
+echo "✓ a full disk refused the deploy and nothing else; with room again the same commit deployed"
+
+step "5d the server reboots"
+multipass restart "$vm_name" >> "$log" 2>&1 || die "multipass restart"
+for _ in $(seq 1 60); do [ "$(serves || true)" = roomy ] && break; sleep 3; done
+expect_serves roomy
+verified="$(kayra_cmd verify "$server" 2>&1)" || { printf '%s\n' "$verified" >> "$log"; die "kayra verify after the reboot"; }
+echo "✓ after a reboot everything runs again"
 
 # ── 6: a server that takes no webhooks ─────────────────────────────────────
 step "6  webhooks: false — no /hook, and the poll alone deploys a push"

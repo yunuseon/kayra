@@ -20,6 +20,8 @@ reproduces the upgrade path end to end:
    and the old release keeps serving. Then one that never gets healthy and
    one that never answers: each run fails, and the last good release runs again.
 5. `kayra app rollback` to the first release, the registry GC, `kayra verify`.
+   Then the deployer killed in the middle of a deploy, a full disk, a reboot:
+   each time the app ends up running, with nobody's help.
 
 A change to blue/green deploys (`cli/src/deployer/build/blue-green.ts`,
 `cli/src/deployer/runs/blue-green.ts`, `scripts/platform/blue-green-policy.sh`)

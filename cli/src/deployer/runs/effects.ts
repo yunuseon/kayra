@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, statfsSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { all, err, ok } from "../../lib/result.ts";
 import type { App } from "../app.ts";
@@ -12,7 +12,7 @@ import { forgeRepo } from "../../lib/forge-repo.ts";
 import { spawnLines } from "../process.ts";
 import { copyRoutesPath, mounts, runsDir, token, type Settings } from "../settings.ts";
 import { releaseName } from "./records.ts";
-import { meta, releasesOf, writeMeta } from "./store.ts";
+import { meta, releasesOf, replaceFile, writeMeta } from "./store.ts";
 import type { Answer, CopyEffects, Observed } from "./blue-green.ts";
 import type { Effects, Env } from "./run.ts";
 import { typed } from "../../lib/typed.ts";
@@ -90,8 +90,7 @@ export const copyEffects = (s: Settings, log: (line: string) => void, leaseFd?: 
       if (content === undefined) rmSync(path, { force: true });
       else {
         // Traefik reads no .tmp, and a rename never shows it half a file.
-        writeFileSync(`${path}.tmp`, content);
-        renameSync(`${path}.tmp`, path);
+        replaceFile(path, content);
       }
       return Promise.resolve();
     },
@@ -123,8 +122,12 @@ export const effects = (s: Settings, who: Owner, id: RunId, scratch: string, log
   record: (app, commit, images) => {
     const dir = join(s.platformDir, "releases", app.name);
     mkdirSync(dir, { recursive: true });
-    writeFileSync(join(dir, releaseName(new Date(), commit)), images);
+    replaceFile(join(dir, releaseName(new Date(), commit)), images);
     return Promise.resolve();
+  },
+  diskFree: () => {
+    const disk = statfsSync(runsDir(s));
+    return disk.bavail * disk.bsize;
   },
   lastRelease: (app) => releasesOf(s.platformDir, app.name)[0]?.sha,
   logs: (app) => commandExecution(log, leaseFd)(appLogs(app), { cwd: "/", env: {} }),

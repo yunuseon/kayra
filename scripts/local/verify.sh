@@ -146,7 +146,7 @@ for app in $(ls apps 2>/dev/null | sed -n "s/\.json$//p"); do
         docker ps -a --filter "label=com.docker.compose.project=$project" --format "{{.Names}}|{{.State}}|{{.Status}}" | sed "s/^/container $app /"
     done
     # Images kayra built that the newest release does not name.
-    newest=$(ls releases/$app 2>/dev/null | sort | tail -1)
+    newest=$(ls releases/$app 2>/dev/null | grep "\.env$" | sort | tail -1)
     [ -z "$newest" ] || for project in $app ${app}_blue ${app}_green; do
         for id in $(docker ps -q --filter "label=com.docker.compose.project=$project"); do
             docker inspect --format "{{.Name}} {{.Config.Image}}" "$id"

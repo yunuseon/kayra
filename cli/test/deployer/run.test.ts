@@ -53,6 +53,7 @@ const world = (overrides: Partial<Effects> = {}, fail?: string): { readonly fx: 
       note(`record ${sha.slice(0, 1)} ${images.trim()}`);
       return Promise.resolve();
     },
+    diskFree: () => 10_000_000_000,
     lastRelease: () => undefined,
     logs: () => {
       note("logs");
@@ -234,4 +235,11 @@ test("refused before anything stopped: what runs is left alone", async () => {
   const { fx, did } = world({ lastRelease: () => commit("b") }, "policy");
   deepStrictEqual((await deploy(shop, "main", site, fx)).error, "refused by the compose policy");
   deepStrictEqual(did.includes("replacing"), false);
+});
+
+test("a full disk: refused before anything is built or stopped", async () => {
+  const { fx, did } = world({ diskFree: () => 300 * 1_048_576 });
+  const { ok: passed, error } = await deploy(shop, "main", site, fx);
+  deepStrictEqual([passed, error?.startsWith("the server's disk is full: 300 MiB free")], [false, true]);
+  deepStrictEqual(did, ["kayra/build failure"]);
 });

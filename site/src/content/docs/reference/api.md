@@ -766,14 +766,14 @@ Preview: `POST /api/operations/app.restore/preview`. Returns a JSON plan with st
 
 ### `job`
 
-Run a platform job now: the registry GC, Renovate, or the dump of the apps' databases.
+Run a platform job now: the registry GC, Renovate, the dump of the apps' databases, or the look at what runs out (tokens, certificates).
 
 `POST /api/operations/job`
 
 | Field | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
 | `server` | `string` | yes | — | A server of the fleet (servers/&lt;name&gt;/) Minimum length: 1. |
-| `job` | `"gc" or "renovate" or "databases"` | yes | — | — |
+| `job` | `"gc" or "renovate" or "databases" or "expiry"` | yes | — | — |
 | `noPrs` | `boolean` | no | `false` | Renovate: log what would change, open no PRs |
 
 Preview: `POST /api/operations/job/preview`. Returns a JSON plan with status 200.

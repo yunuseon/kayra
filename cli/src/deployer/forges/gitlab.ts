@@ -1,5 +1,8 @@
 import { err, ok } from "../../lib/result.ts";
-import type { Adapter, State } from "./forge.ts";
+import type { Adapter, State, Validity } from "./forge.ts";
+import { until } from "./validity.ts";
+import { typed } from "../../lib/typed.ts";
+import { field } from "../app.ts";
 import { header, secretMatches } from "../http/webhook.ts";
 
 /** GitLab knows no "failure" or "error", only "failed". */
@@ -23,5 +26,13 @@ export const gitlab: Adapter = {
       return response.ok ? ok(undefined) : err(`HTTP ${String(response.status)}`);
     },
   } as const),
+  // A personal, project or group access token; expires_at is a day, at whose start (UTC) the token ends.
+  validity: async (origin, token, ask) => {
+    const answer = await ask(`${origin}/api/v4/personal_access_tokens/self`, { "PRIVATE-TOKEN": token });
+    return until(answer, ({ json }) => {
+      const end = typeof json === "object" && json !== null ? field(json, "expires_at") : undefined;
+      return typeof end === "string" ? typed<Validity>({ kind: "until", at: Date.parse(end) }) : typed<Validity>({ kind: "lasting" });
+    });
+  },
   signed: (secret, _body, headers) => secretMatches(secret, header(headers, "x-gitlab-token")),
 };

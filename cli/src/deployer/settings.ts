@@ -22,6 +22,8 @@ export type Settings = {
   readonly databases: Cron | undefined;
   readonly databaseScript: string;
   readonly gc: Cron;
+  /** In the working day: its alerts ask for something to be done. */
+  readonly expiry: Cron;
   readonly poll: Cron;
   readonly env: Env;
   /** The server's name in the fleet, for alerts that may come from several. */
@@ -60,6 +62,7 @@ export const settings = (env: NodeJS.ProcessEnv) => {
     databases: (env["APP_DATABASES_BACKUP"] ?? "") === "" ? undefined : must(parseCron(env["APP_DATABASES_BACKUP"] ?? "")),
     databaseScript: join(scripts, "database.sh"),
     gc: must(parseCron("0 3 * * *")),
+    expiry: must(parseCron("0 8 * * *")),
     poll: must(parseCron(env["DEPLOY_POLL"] ?? "17 * * * *")),
     env: strings,
     server: env["SERVER"] ?? env["DOMAIN"] ?? "this server",

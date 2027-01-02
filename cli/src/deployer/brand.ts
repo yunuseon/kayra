@@ -7,8 +7,8 @@ export type AppName = Brand<string, "AppName">;
 export type Sha = Brand<string, "Sha">;
 /** `<UTC time>-<6 hex>`: sorts by start time. */
 export type RunId = Brand<string, "RunId">;
-/** The platform's own jobs: the registry GC, Renovate, and the dump of the apps' databases. */
-export const jobNames = ["gc", "renovate", "databases"] as const;
+/** The platform's own jobs: the registry GC, Renovate, the dump of the apps' databases, and the look at what runs out. */
+export const jobNames = ["gc", "renovate", "databases", "expiry"] as const;
 export type JobName = (typeof jobNames)[number];
 
 export const isJobName = (value: unknown): value is JobName => jobNames.some((job) => job === value);
@@ -59,4 +59,4 @@ export const appOwner = (app: AppName) => app as string as Owner;
 export const jobOwner = (job: JobName) => `_${job}` as Owner;
 
 export const owner = (value: string) =>
-  /^(_gc|_renovate|_databases|[a-z][a-z0-9-]*)$/.test(value) ? ok<Owner>(value as Owner) : err(`'${value}' has no runs`);
+  /^(_gc|_renovate|_databases|_expiry|[a-z][a-z0-9-]*)$/.test(value) ? ok<Owner>(value as Owner) : err(`'${value}' has no runs`);

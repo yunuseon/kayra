@@ -218,14 +218,14 @@ export const operations = {
     input: z.strictObject({ server, app, snapshot: z.string().regex(/^(latest|[0-9a-f]{8,64})$/).describe("A snapshot's id from app backups, or latest") }),
   },
   job: {
-    summary: "Run a platform job now: the registry GC, Renovate, or the dump of the apps' databases.",
+    summary: "Run a platform job now: the registry GC, Renovate, the dump of the apps' databases, or the look at what runs out (tokens, certificates).",
     scope: "server",
     effect: "changes",
     kind: "plan",
     bare: true,
     input: z.strictObject({
       server,
-      job: z.enum(["gc", "renovate", "databases"]),
+      job: z.enum(["gc", "renovate", "databases", "expiry"]),
       noPrs: z.boolean().default(false).describe("Renovate: log what would change, open no PRs"),
     }),
   },

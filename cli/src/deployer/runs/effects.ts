@@ -13,8 +13,9 @@ import { spawnLines } from "../process.ts";
 import { copyRoutesPath, mounts, runsDir, token, type Settings } from "../settings.ts";
 import { releaseName } from "./records.ts";
 import { meta, releasesOf, replaceFile, writeMeta } from "./store.ts";
+import { parseRunning, runningFormat, type DatabaseEffects, type Running } from "./databases.ts";
 import type { Answer, CopyEffects, Observed } from "./blue-green.ts";
-import type { Effects, Env } from "./run.ts";
+import { deploy, type Effects, type Env } from "./run.ts";
 import { typed } from "../../lib/typed.ts";
 
 const appSecrets = (app: App) => {
@@ -152,3 +153,27 @@ export const effects = (s: Settings, who: Owner, id: RunId, scratch: string, log
   pause: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
   copies: copyEffects(s, log, leaseFd),
 });
+
+/** Where a run of this server deploys. */
+export const siteOf = (s: Settings) => Object.freeze({ appsDir: s.appsDir, policyScript: s.policyScript, blueGreenPolicyScript: s.blueGreenPolicyScript, domain: s.domain });
+
+/** What a run over databases does: `fx` is the same run's as a deploy, which a restore ends with. */
+export const databaseEffects = (s: Settings, fx: Effects, log: (line: string) => void, leaseFd?: number) => {
+  const exec = commandExecution(log, leaseFd);
+  const here = { cwd: "/", env: {} } as const;
+  return typed<DatabaseEffects>({
+    log,
+    running: async (app) => {
+      const listed = await exec(["docker", "ps", "--no-trunc", "--filter", "label=com.docker.compose.project", "--format", runningFormat], { ...here, capture: true });
+      return listed.code === 0 ? ok<readonly Running[]>(parseRunning(app, listed.stdout)) : err("docker did not say what runs");
+    },
+    database: (action, container, database, file) => exec(["bash", s.databaseScript, action, container, database, file], here),
+    exists: existsSync,
+    diskFree: fx.diskFree,
+    stop: (containers) => exec(["docker", "stop", ...containers], here),
+    clear: (app) => { rmSync(join(s.platformDir, "backups", "restore", app.name), { recursive: true, force: true }); },
+    lastRelease: fx.lastRelease,
+    replacing: fx.replacing,
+    deploy: (app, commit) => deploy(app, commit, siteOf(s), fx),
+  });
+};

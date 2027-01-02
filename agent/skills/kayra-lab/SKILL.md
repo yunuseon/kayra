@@ -28,6 +28,11 @@ A change to blue/green deploys (`cli/src/deployer/build/blue-green.ts`,
 also runs `test/lab/blue-green.sh`, a fresh server with three apps under steady
 traffic; its header says what each step proves.
 
+A change to database backups or restores (`cli/src/deployer/runs/databases.ts`,
+`scripts/platform/database.sh`, role `restic-backup`) also runs
+`test/lab/restore.sh`: an app backed up to a second VM, its server destroyed, a
+new one from the same fleet, the data brought back.
+
 ## Before you start
 
 - Run it from a kayra checkout, or a worktree of one, that holds the change

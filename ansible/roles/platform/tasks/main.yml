@@ -93,6 +93,18 @@
   loop: [runs, releases, alerts, traefik/dynamic]
   become: true
 
+# Dumps of the apps' databases and what a restore brought back: the apps'
+# data, so nobody's but the deployer's (and the backup's, which is root).
+- name: Create the database dumps' directories
+  ansible.builtin.file:
+    path: "{{ platform_dir }}/{{ item }}"
+    state: directory
+    owner: "1000"
+    group: "1000"
+    mode: "0700"
+  loop: [backups, backups/databases, backups/restore]
+  become: true
+
 # buildkit/ matters more than it looks: without buildkitd.toml the bind mount
 # has no source, Docker creates a directory in its place, and buildkitd
 # crash-loops until the container is recreated.

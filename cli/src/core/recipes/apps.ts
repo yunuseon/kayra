@@ -66,10 +66,14 @@ export const appPurge = (engine: Engine, server: Server, app: AppName) =>
     ),
   ]);
 
+/** The jobs of every platform server's deployer. */
+export type PlatformJob = "gc" | "renovate" | "databases";
+
 /** What `kayra app …` and `kayra job …` ask of a server: its deployer's ctl, over SSH. */
 export type DeployerCommand =
   | { readonly kind: "runs" | "logs" | "deploy" | "rollback"; readonly app: AppName; readonly more: string | undefined }
-  | { readonly kind: "job"; readonly job: "gc" | "renovate"; readonly noPrs: boolean };
+  | { readonly kind: "restore"; readonly app: AppName }
+  | { readonly kind: "job"; readonly job: PlatformJob; readonly noPrs: boolean };
 
 /** What the deployer's ctl is asked, its title, and how its answer is shown: the lists as data kayra draws. */
 type CtlCall = { readonly title: string; readonly args: readonly string[]; readonly stdout: RunStep["stdout"] };
@@ -78,6 +82,8 @@ const ctlCall = (server: Server, command: DeployerCommand) => {
   switch (command.kind) {
     case "job":
       return typed<CtlCall>({ title: `Job ${command.job}`, args: ["job", command.job, ...(command.noPrs ? ["--dry-run"] : [])], stdout: "show" });
+    case "restore":
+      return typed<CtlCall>({ title: `Put ${command.app}'s databases in place`, args: ["restore", command.app], stdout: "show" });
     case "logs":
       return typed<CtlCall>({
         title: `Log of ${command.app}'s ${command.more === undefined ? "newest run" : `run ${command.more}`}`,

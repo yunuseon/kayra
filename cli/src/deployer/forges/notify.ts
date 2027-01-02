@@ -63,7 +63,7 @@ export type Decision =
 /**
  * What a finished run means for alerts. A deploy nobody watches that failed
  * (a push, the poll, a restore) raises; a deploy someone started by hand
- * (kayra app deploy | rollback) only resolves, since whoever started it is
+ * (kayra app deploy | rollback | restore) only resolves, since whoever started it is
  * watching. A platform job raises when it fails. Any success resolves.
  */
 export const decide = (end: RunEnd) => {
@@ -71,6 +71,7 @@ export const decide = (end: RunEnd) => {
   const key = request.owner;
   const commit = end.sha === undefined ? "" : ` at ${end.sha.slice(0, 12)}`;
   if (end.ok) return typed<Decision>({ kind: "resolve", key, note: `Recovered: ${end.page}` });
+  if (request.work.kind === "restore") return typed<Decision>({ kind: "none" });
   if (request.work.kind === "deploy") {
     if (request.work.why === "deploy" || request.work.why === "rollback") return typed<Decision>({ kind: "none" });
     return typed<Decision>({
@@ -87,7 +88,7 @@ export const decide = (end: RunEnd) => {
     alert: {
       key,
       title: `${server}: the ${request.work.job} job failed`,
-      body: `The platform's ${request.work.job} job failed on ${server}.\n\nThe run: ${end.page}\n\nIt stays open until the job succeeds on ${server}.`,
+      body: `The platform's ${request.work.job} job failed on ${server}${end.error === undefined ? "." : `: ${end.error}.`}\n\nThe run: ${end.page}\n\nIt stays open until the job succeeds on ${server}.`,
     },
   });
 };

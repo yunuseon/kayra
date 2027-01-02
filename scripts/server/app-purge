@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # =============================================================================
-# app-purge <app> — delete a removed app's Docker volumes, i.e. its data.
+# app-purge <app> — delete a removed app's Docker volumes, i.e. its data, and
+# the dumps of its databases.
 #
 # Refuses while the app is still registered here: purging is the second,
 # deliberate step after `app-remove`, never a way around it.
@@ -36,6 +37,7 @@ if [ -e "$pending" ]; then
     exit 1
 fi
 
+rm -rf "${platform_dir}/backups/databases/${app}" "${platform_dir}/backups/restore/${app}"
 volumes=$(docker volume ls -q --filter "label=com.docker.compose.project=${app}")
 if [ -z "$volumes" ]; then
     echo "No volumes left for ${app}."

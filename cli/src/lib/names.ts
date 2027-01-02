@@ -13,4 +13,6 @@ export const names = {
   serviceName: { pattern: /^[a-zA-Z0-9][a-zA-Z0-9_.-]*$/, what: "a compose service name" },
   /** A Traefik duration. */
   period: { pattern: /^[1-9][0-9]*(ms|s|m|h)$/, what: "a period such as 10s, 10m or 1h" },
+  /** A Postgres database: unquoted in SQL, and short enough for the suffixes a restore gives its neighbours. */
+  database: { pattern: /^[a-z_][a-z0-9_]{0,39}$/, what: "a database name (lowercase letters, digits, underscores; 40 at most)" },
 } as const satisfies Readonly<Record<string, Name>>;

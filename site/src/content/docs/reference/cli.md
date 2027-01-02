@@ -108,7 +108,7 @@ asks for no password. See the [MCP reference](../mcp/).
 | `kayra down <server>` | Destroy the machine (asks for the name on a Hetzner server) |
 | `kayra adopt <server>` | Once, for a server not created by kayra: add the `deploy` user as root |
 | `kayra backup test <server>` | Restore the latest backup to a scratch dir, check it, delete it — started on the server, followed over SSH |
-| `kayra app purge <server> <app>` | Delete a removed app's volumes: its data, irreversibly |
+| `kayra app purge <server> <app>` | Delete a removed app's volumes and database dumps: its data, irreversibly. Backups already made keep theirs until they expire |
 
 Hetzner and home servers change only from a clean `main` equal to its remote,
 with the kayra release the fleet pins (not a linked checkout): `provision`,
@@ -142,9 +142,11 @@ shop on shop-prod · 2 releases
 | Command | What it does |
 |---|---|
 | `kayra app runs <server> <app>` | What runs now, and the latest runs: state, commit, why, when, how long, run id |
-| `kayra app logs <server> <app> [run]` | A run's log, the newest unless named (`gc` or `renovate` for the jobs' runs); errors and warnings marked on a terminal |
+| `kayra app logs <server> <app> [run]` | A run's log, the newest unless named (`gc`, `renovate` or `databases` for the jobs' runs); errors and warnings marked on a terminal |
 | `kayra app deploy <server> <app> [ref]` | Build and deploy a branch, tag or commit; the app's ref by default. Follows the run to its end: see below |
 | `kayra app rollback <server> <app> [sha]` | Without a commit: every release, the live one marked, each with its age. A deploy that fails partway returns to the last good one by itself; where that failed too none is live. With one (the 7 characters the list shows are enough): deploy it again, followed like a deploy |
+| `kayra app restore <server> <app> [snapshot]` | Without a snapshot: the backups there are. With one (or `latest`): the app's databases as it holds them; what they held until now is kept beside them. Asks for the app's name on a real server. [The whole story](../../guides/lose-a-server/) |
+| `kayra job <server> databases` | Dump the apps' databases now, for the next backup; where `restic_backup.app_databases` turns it on |
 | `kayra job <server> gc` | The registry GC now (nightly at 03:00 otherwise) |
 | `kayra job <server> renovate [--no-prs]` | Renovate now; `--no-prs` logs what would change |
 

@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { typed } from "../../lib/typed.ts";
-import { appNameSchema, domainSchema, periodSchema, repoPathSchema, repoUrlSchema, routePathSchema, serviceNameSchema, subdomainSchema } from "./brand.ts";
+import { appNameSchema, domainSchema, databaseNameSchema, periodSchema, repoPathSchema, repoUrlSchema, routePathSchema, serviceNameSchema, subdomainSchema } from "./brand.ts";
 import { serverTargets } from "./model.ts";
 
 /** The server kinds, each with its playbook (custom: the server's own setup.yml); settings say which kinds read them. */
@@ -81,13 +81,14 @@ export const settings: readonly Setting[] = [
       schedule: text,
       restore_test_schedule: text,
       paths: texts,
+      app_databases: text.optional(),
       restore_test_paths: texts.optional(),
       exclude: texts.optional(),
       keep: record({ daily: z.number(), weekly: z.number(), monthly: z.number() }).optional(),
       ssh: record({ public_key: text, host: text, user: text, port: z.number(), known_host: text }).optional(),
       postgres: z.array(record({ name: text, host: text, user: text, database: text, network: text })).optional(),
     }),
-    "The nightly restic backup: what, where to (SFTP), when, how long kept, the Postgres databases dumped first (each reached as host on network), and the monthly restore test.",
+    "The nightly restic backup: what, where to (SFTP), when, how long kept, the Postgres databases dumped first (each reached as host on network), and the monthly restore test. app_databases, on a platform server: a five-field cron spec, before schedule, at which the deployer dumps the databases its apps declare in app.yml, to be backed up too; without it none is.",
   ),
 
   // custom
@@ -217,6 +218,12 @@ const routeSchema = z.strictObject({
     .describe("A path that answers 2xx or 3xx once the app is ready; a deploy waits for it. Without one, the route's own path must answer below 500."),
 });
 
+/** A Postgres database in one of the app's services, which the platform dumps and restores from inside its container. */
+const databaseSchema = z.strictObject({
+  service: serviceNameSchema.describe("The compose service that runs it: the official postgres image, or one built on it."),
+  name: databaseNameSchema.describe("The database's name there."),
+});
+
 const blueGreenSchema = z.strictObject({
   services: z
     .record(serviceNameSchema, z.enum(["copied", "stable", "single"]))
@@ -232,6 +239,7 @@ export const appManifestSchema = z.strictObject({
   routes: z.array(routeSchema).optional().describe("How the app is reached: each route a host (and path) to a service's port. Read at the commit being deployed; a new host needs kayra apps."),
   secrets: z.array(z.string()).optional().describe("Secret keys; their values come from the fleet's secrets.yml, under app_secrets.<app>."),
   config: z.array(z.string()).optional().describe("Config keys; their values come from the fleet's apps/<app>.yml."),
+  databases: z.array(databaseSchema).optional().describe("The app's Postgres databases. A server whose operator backs up app databases (restic_backup.app_databases) dumps each nightly; kayra app restore brings them back. Declaring them costs nothing elsewhere."),
   blue_green: blueGreenSchema.optional().describe("Opt in to blue/green deploys: the next release starts beside the live one and takes over once it answers. Without it, a deploy replaces the app's containers in place."),
 });
 

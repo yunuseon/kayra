@@ -3,12 +3,15 @@
 services:
   backup:
     volumes:
-{% for path in restic_backup.paths %}
+{% for path in restic_backup_paths %}
       - {{ path }}:{{ path }}:ro
 {% endfor %}
 {% for dir in ['dumps', 'cache', 'restore-test', 'log'] %}
       - {{ restic_backup.dir }}/{{ dir }}:{{ restic_backup.dir }}/{{ dir }}
 {% endfor %}
+{% if restic_backup.app_databases is defined %}
+      - {{ restic_backup_app_databases_dir }}/restore:{{ restic_backup_app_databases_dir }}/restore
+{% endif %}
 {% if restic_backup.ssh is defined %}
       - {{ restic_backup.dir }}/ssh:/root/.ssh:ro
 {% endif %}

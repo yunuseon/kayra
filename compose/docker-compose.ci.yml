@@ -108,7 +108,7 @@ services:
   # ---------------------------------------------------------------------------
   # The deployer: the queue, admission, `docker compose up`, release records,
   # commit statuses, and the platform's jobs (registry GC, Renovate, the
-  # hourly poll). The one container here with the docker socket and the app
+  # dump of the apps' databases, the hourly poll). The one container here with the docker socket and the app
   # secrets; Traefik never routes to it. Everything it gets from the builder
   # is checked again, and compose files still go through the policy.
   #
@@ -132,6 +132,7 @@ services:
       - PLATFORM_RENOVATE=${PLATFORM_RENOVATE:-false}
       - RENOVATE_SCHEDULE=${RENOVATE_SCHEDULE:-0 4 * * 1}
       - DEPLOY_POLL=${DEPLOY_POLL:-17 * * * *}
+      - APP_DATABASES_BACKUP=${APP_DATABASES_BACKUP:-}
       - RENOVATE_PLATFORM=${RENOVATE_PLATFORM:-github}
       - RENOVATE_ENDPOINT=${RENOVATE_ENDPOINT:-}
       - RENOVATE_GIT_URL=${RENOVATE_GIT_URL:-}
@@ -148,6 +149,8 @@ services:
       - ./releases:/opt/platform/releases
       - ./removal-locks:/opt/platform/removal-locks:ro
       - ./removing:/opt/platform/removing:ro
+      # Apps' databases: databases/ the newest dump of each, restore/ what a backup brought back.
+      - ./backups:/opt/platform/backups
       # The alerts open now: one file per key, holding where it is open.
       - ./alerts:/opt/platform/alerts
       # Which copy of a blue/green app is live: app_<app>.yml, which Traefik reads.

@@ -18,7 +18,7 @@ mv "${dumps}/{{ db.name }}.dump.tmp" "${dumps}/{{ db.name }}.dump"
 
 restic cat config >/dev/null 2>&1 || restic init
 restic backup --host '{{ inventory_hostname }}' --exclude-file /etc/backup/excludes.txt \
-    {{ restic_backup.paths | map('quote') | join(' ') }}
+    {{ restic_backup_paths | map('quote') | join(' ') }}
 {% if restic_backup.keep is defined %}
 
 if [ "$(date +%u)" = 7 ]; then

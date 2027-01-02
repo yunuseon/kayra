@@ -2,7 +2,7 @@ import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { releasesAnswer, runAnswer, runsAnswer } from "./answers.ts";
 import { field } from "../app.ts";
-import { appOwner, appName, owner as mintOwner, runId, type Owner, type RunId } from "../brand.ts";
+import { appOwner, appName, isJobName, owner as mintOwner, runId, type Owner, type RunId } from "../brand.ts";
 import { ended, liveRelease, releases, type RunMeta } from "../runs/records.ts";
 import { log, meta, runsOf } from "../runs/store.ts";
 import { typed } from "../../lib/typed.ts";
@@ -102,7 +102,7 @@ const commands: Readonly<Record<string, (args: readonly string[], json: boolean)
     return 0;
   },
   log: ([who, id]) => {
-    const minted = mintOwner(who === "gc" || who === "renovate" ? `_${who}` : (who ?? ""));
+    const minted = mintOwner(isJobName(who) ? `_${who}` : (who ?? ""));
     if (!minted.ok) return fail(minted.error);
     const given = id === undefined ? undefined : runId(id);
     const run = given === undefined ? runsOf(runs, minted.value)[0]?.id : given.ok ? given.value : undefined;
@@ -132,6 +132,10 @@ const commands: Readonly<Record<string, (args: readonly string[], json: boolean)
     const target = all.find((release) => release.sha.startsWith(commit));
     if (target === undefined || commit.length < 7) return fail(`${commit} is not a release of ${name.value}`);
     return start({ app: name.value, ref: target.sha, why: "rollback" }, json);
+  },
+  restore: async ([app], json) => {
+    const posted = await post("/restore", { app });
+    return posted.run === undefined ? posted.code : follow(posted.run.owner, posted.run.id, json);
   },
   job: async ([job, flag]) => {
     const posted = await post("/job", { job, dryRun: flag === "--dry-run" });

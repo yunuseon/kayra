@@ -20,6 +20,7 @@ export const shop: App = {
   path: ".",
   hosts: ["www.shop.example.com"],
   secrets: ["DATABASE_PASSWORD"],
+  databases: [],
 };
 
 const fine = () => Promise.resolve({ code: 0, stdout: "" });

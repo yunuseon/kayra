@@ -117,6 +117,7 @@ compose_policy() { COMPOSE=docker-compose bash "$E/ci/tests/compose-policy/run.s
 verify_cases() { bash "$E/ci/tests/verify/run.sh"; }
 monitor_cases() { bash "$E/ci/tests/monitor/run.sh"; }
 resolve_images_cases() { bash "$E/ci/tests/resolve-images/run.sh"; }
+database_cases() { bash "$E/ci/tests/database/run.sh"; }
 app_restore_cases() { bash "$E/ci/tests/app-restore/run.sh"; }
 app_lifecycle_cases() { bash "$E/ci/tests/app-lifecycle/run.sh"; }
 upgrade_lab_safety() { python3 "$E/test/lab/upgrade-test.py"; }
@@ -329,6 +330,7 @@ if [ "$platform" = true ]; then
     check platform:monitor monitor_cases
     check platform:resolve-images resolve_images_cases
     check platform:app-restore app_restore_cases
+    check platform:database database_cases
     check platform:app-lifecycle app_lifecycle_cases
     check platform:upgrade-lab-safety upgrade_lab_safety
     check platform:ansible-output ansible_output

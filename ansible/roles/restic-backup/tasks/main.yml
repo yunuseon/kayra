@@ -2,7 +2,8 @@
 # =============================================================================
 # restic-backup role — backs restic_backup.paths up to a restic repository (a
 # REST server, or SFTP with restic_backup.ssh), nightly, from a compose stack in restic_backup.dir. Postgres databases are
-# dumped first. Nothing outside restic_backup.dir is written, and the paths
+# dumped first; those the platform's apps declare are dumped by its deployer, at
+# restic_backup.app_databases, and only taken along here. Nothing outside restic_backup.dir is written, and the paths
 # are mounted read-only.
 #
 # By hand, on the server:
@@ -21,6 +22,14 @@
   loop: "{{ restic_backup.postgres | default([]) }}"
   loop_control:
     label: "{{ item.name }}"
+
+# The platform role makes the directory the dumps are in; nothing else does.
+- name: Assert the apps' databases are a platform server's
+  ansible.builtin.assert:
+    that: server_kind == 'platform'
+    fail_msg: "restic_backup.app_databases: only a platform server has apps"
+    quiet: true
+  when: restic_backup.app_databases is defined
 
 # Traversable, and log/ readable: the operator follows a restore test over
 # SSH as their own user (kayra backup test). Everything else stays root's.
@@ -85,6 +94,22 @@
     dest: "{{ restic_backup.dir }}/config/{{ item }}"
     mode: "0700"
   loop: [backup.sh, restore-test.sh]
+
+- name: Render what fetches the apps' databases
+  ansible.builtin.template:
+    src: app-databases.sh.j2
+    dest: "{{ restic_backup.dir }}/config/app-databases.sh"
+    mode: "0700"
+  when: restic_backup.app_databases is defined
+
+- name: Render its caller on the host
+  ansible.builtin.template:
+    src: app-databases-host.sh.j2
+    dest: "{{ restic_backup.dir }}/app-databases.sh"
+    owner: root
+    group: root
+    mode: "0755"
+  when: restic_backup.app_databases is defined
 
 # On the host, not in the container: the operator's SSH user runs it.
 - name: Render the restore test's follower

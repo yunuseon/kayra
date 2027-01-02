@@ -74,16 +74,22 @@
       - missing_secrets | length == 0
       - missing_config | length == 0
       - reserved_subdomains | length == 0
+      - bad_databases | length == 0
     fail_msg: >-
       {{ app.name }}: app.yml name={{ manifest.name }};
       {{ 'subdomains is gone: declare routes instead (the app contract);' if manifest.subdomains is defined else '' }}
       missing config {{ missing_config }} in servers/{{ server }}/apps/{{ app.name }}.yml,
       missing secrets {{ missing_secrets }} in servers/{{ server }}/secrets.yml under app_secrets.{{ app.name }};
-      hosts reserved by the platform {{ reserved_subdomains }}
+      hosts reserved by the platform {{ reserved_subdomains }};
+      databases without a service and a name ([a-z_][a-z0-9_]*, 40 at most) {{ bad_databases }}
     quiet: true
   vars:
     missing_secrets: "{{ manifest.secrets | default([]) | difference(app_secret_values | list) }}"
     missing_config: "{{ manifest.config | default([]) | difference(app_config | default({}) | list) }}"
+    bad_databases: >-
+      {{ manifest.databases | default([]) | rejectattr('service', 'defined')
+         + manifest.databases | default([]) | rejectattr('name', 'defined')
+         + manifest.databases | default([]) | selectattr('name', 'defined') | rejectattr('name', 'match', '^[a-z_][a-z0-9_]{0,39}$') }}
     reserved_subdomains: "{{ app_subdomains | intersect(lookup('file', kayra_root ~ '/hosts.conf').splitlines() | reject('match', '^\\s*(#|$)') | list) }}"
 
 - name: Register the app
@@ -92,7 +98,7 @@
     platform_dir: "{{ platform_dir }}"
     apps_dir: "{{ apps_dir }}"
     dotenv: "{{ lookup('ansible.builtin.template', 'app.env.j2') }}"
-    registration: "{{ registration | to_nice_json }}\n"
+    registration: "{{ registration | combine({'databases': manifest.databases} if manifest.databases | default([]) else {}) | to_nice_json }}\n"
     secrets: "{% for key in manifest.secrets | default([]) %}{{ key }}={{ app_secret_values[key] }}\n{% endfor %}"
   vars:
     registration:

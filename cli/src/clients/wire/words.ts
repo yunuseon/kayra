@@ -19,6 +19,8 @@ const extra = (call: Invocation) => {
       return ["--", ...call.input.command];
     case "job":
       return [call.input.job, ...(call.input.noPrs ? ["--no-prs"] : [])];
+    case "app.restore":
+      return [call.input.snapshot];
     case "app.rollback":
       return [call.input.sha];
     case "app.deploy":
@@ -48,6 +50,7 @@ const extra = (call: Invocation) => {
     case "app.purge":
     case "app.runs":
     case "app.releases":
+    case "app.backups":
     case "status":
     case "validate":
     case "doctor":
@@ -57,7 +60,7 @@ const extra = (call: Invocation) => {
 };
 
 /** How the command line spells an operation where its words are not its name's. */
-const spelled: Partial<Readonly<Record<Invocation["name"], string>>> = { "ssh.exec": "ssh", "app.releases": "app rollback", "app.log": "app logs" };
+const spelled: Partial<Readonly<Record<Invocation["name"], string>>> = { "ssh.exec": "ssh", "app.releases": "app rollback", "app.backups": "app restore", "app.log": "app logs" };
 
 /** The command's words, as typed on the command line. */
 export const words = (call: Invocation) => {

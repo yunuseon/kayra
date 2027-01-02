@@ -70,7 +70,7 @@ const fixture = async (clients: Clients = { ui: true, api: true }) => {
     *) echo READY; read -r line; printf 'answer:%s\\n' "$line" ;;
   esac`);
   const labServer = server("lab", "target: multipass\ndomain: lab.test\napps: [{name: shop, repo: https://git.example/shop.git}]", { secrets: loginSecrets });
-  const lab = { ...labServer, secrets: { ...labServer.secrets, file: must(absolutePath(join(dir, "lab-secrets.yml"))) }, backupDir: must(remotePath("/backup")) };
+  const lab = { ...labServer, secrets: { ...labServer.secrets, file: must(absolutePath(join(dir, "lab-secrets.yml"))) }, backupDir: must(remotePath("/backup")), backsUpDatabases: true };
   const prod = server("prod", "kind: custom\ntarget: hetzner\ndomain: prod.example", { setup: "" });
   const store = server("store", "target: hetzner\ndomain: store.example\napps: [{name: shop, repo: https://git.example/shop.git}]");
   const fleet = { root: fleetRoot(must(absolutePath(dir))), servers: [lab, prod, store] };
@@ -141,6 +141,7 @@ const samples = {
   "app.secret.generate": { server: "lab", app: "shop", dir: "app", key: "PASSWORD" },
   init: { dir: "new" }, "app.init": { dir: "app" }, "app.check": { dir: "app" }, "app.purge": { server: "lab", app: "shop" }, "app.runs": { server: "lab", app: "shop" }, "app.log": { server: "lab", app: "shop" }, "app.releases": { server: "lab", app: "shop" },
   "app.deploy": { server: "lab", app: "shop" }, "app.rollback": { server: "lab", app: "shop", sha: "0123abc" }, job: { server: "lab", job: "gc" },
+  "app.backups": { server: "lab", app: "shop" }, "app.restore": { server: "lab", app: "shop", snapshot: "latest" },
   certs: { domain: "fixture.test" }, doctor: {}, validate: {}, status: { offline: true }, version: {},
 } satisfies Readonly<Record<OperationName, unknown>>;
 

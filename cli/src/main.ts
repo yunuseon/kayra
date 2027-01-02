@@ -9,6 +9,9 @@ import { fromCommand } from "./clients/cli/invocation.ts";
 import { parser, runOptions } from "./clients/cli/parser.ts";
 import { verbose } from "./core/recipes/steps.ts";
 import { opentofu } from "./core/adapters/opentofu.ts";
+import { accessView } from "./clients/cli/access.ts";
+import { accessJson } from "./clients/wire/access.ts";
+import { onlyListed } from "./core/access/model.ts";
 import { driftView } from "./clients/cli/drift.ts";
 import { driftJson } from "./clients/wire/drift.ts";
 import { inStep } from "./core/drift/model.ts";
@@ -187,6 +190,16 @@ if (args.command.name === "mcp") {
           (json ? [JSON.stringify(driftJson(reports.value), null, 2)] : driftView(reports.value)).forEach(io.out);
           // eslint-disable-next-line functional/immutable-data -- the exit status; process.exit() could cut piped output short
           process.exitCode = interrupt.signal.aborted ? 130 : inStep(reports.value) ? 0 : 1;
+        }
+        break;
+      }
+      case "access": {
+        const all = await query(context, "access", call.input);
+        if (!all.ok) fail(all.error);
+        else {
+          (json ? [JSON.stringify(accessJson(all.value), null, 2)] : accessView(all.value)).forEach(io.out);
+          // eslint-disable-next-line functional/immutable-data -- the exit status; process.exit() could cut piped output short
+          process.exitCode = onlyListed(all.value) ? 0 : 1;
         }
         break;
       }

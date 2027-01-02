@@ -47,6 +47,7 @@ export const reaches = {
   status: { tool: "status" },
   validate: { tool: "validate" },
   drift: { tool: "drift" },
+  access: { tool: "access" },
   doctor: { tool: "doctor" },
   certs: { tool: "certs" },
   version: { tool: "version" },

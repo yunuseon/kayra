@@ -23,6 +23,10 @@ export const repoPathSchema = z
   .string()
   .refine((value) => !`/${value}/`.includes("/../"), { error: "path must stay inside its repo" })
   .transform(branded<"RepoPath">());
+/** An SSH public key as its .pub file has it: no options before it, so nothing but a key gets into authorized_keys. */
+export const sshPublicKeySchema = z
+  .string()
+  .regex(/^(ssh-(ed25519|rsa)|ecdsa-sha2-nistp(256|384|521)|sk-(ssh-ed25519|ecdsa-sha2-nistp256)@openssh\.com) AAAA[A-Za-z0-9+/]+={0,3}( [^\r\n]*)?$/, { error: "must be an SSH public key, as in a .pub file: ssh-ed25519 AAAA…" });
 /** Where an app's repository is cloned from: which schemes, the server's target says. */
 export const repoUrlSchema = z.string().transform(branded<"RepoUrl">());
 

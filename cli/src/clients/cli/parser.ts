@@ -332,6 +332,18 @@ export const parser = (fleet: Fleet) => {
               },
             ),
             command(
+              "access",
+              object({
+                name: constant("access"),
+                server: optional(server),
+                json: option("--json", { description: message`Who gets in, as JSON on stdout, nothing on stderr.` }),
+              }),
+              {
+                brief: summary("access"),
+                footer: footer(["kayra access", "every server"], ["kayra access shop-prod", "one, such as after removing an operator"]),
+              },
+            ),
+            command(
               "validate",
               object({
                 name: constant("validate"),

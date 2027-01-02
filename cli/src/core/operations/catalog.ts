@@ -243,6 +243,13 @@ export const operations = {
     kind: "query",
     input: z.strictObject({ server: server.optional() }),
   },
+  drift: {
+    summary: "Compare servers with the fleet, changing nothing: what differs on each, by hand or never deployed (a minute or two).",
+    scope: "fleet",
+    effect: "reads",
+    kind: "query",
+    input: z.strictObject({ server: server.optional() }),
+  },
   doctor: { summary: "Check that this Mac can run every command on every server.", scope: "fleet", effect: "reads", kind: "plan", input: z.strictObject({}) },
   certs: {
     summary: "mkcert certs for a domain and its subdomains (local dev, multipass).",

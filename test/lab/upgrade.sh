@@ -23,6 +23,7 @@
 #   5  kayra app rollback to the first release after the upgrade; the
 #      registry GC; kayra verify
 #   5a kayra status names the merged change the server lacks, and only that;
+#      kayra drift finds nothing, then what was changed by hand, then nothing again;
 #   5b two images whose files are alike in path, size and time: each gets its own;
 #   5c the deployer killed in the middle of a deploy: it finishes it when it is
 #      back; 5d a full disk: the deploy is refused, what runs keeps running;
@@ -501,6 +502,17 @@ echo "not for this server" > README.md
 fleet_commit "a change for no server"
 [ "$(waiting)" = '["known",["a setting, merged"]]' ] || die "kayra status does not name the one merged change: $(waiting)"
 echo "✓ kayra status names the merged change the server lacks, and only that"
+drifted() { kayra_cmd drift "$server" --json 2>> "$log" > "${work}/drift.json" || true; cat "${work}/drift.json" >> "$log"; }
+drifted
+jq -e '.inStep' "${work}/drift.json" > /dev/null || die "kayra drift on a server nobody touched: $(jq -c .servers "${work}/drift.json")"
+multipass exec "$vm_name" -- sudo sh -c 'echo "# by hand" >> /opt/platform/traefik/traefik.yml && cd /opt/platform && docker compose stop -t 2 registry' >> "$log" 2>&1
+drifted
+jq -e '.inStep == false and (.servers[0] | .result == "differs" and (.undeployed | map(.title)) == ["a setting, merged"] and any(.differences[]; .detail // "" | test("traefik.yml")) and any(.differences[]; .detail // "" | test("registry")))' "${work}/drift.json" > /dev/null ||
+    die "kayra drift does not name what was changed by hand: $(jq -c .servers "${work}/drift.json")"
+upgrade deploy
+drifted
+jq -e '.inStep' "${work}/drift.json" > /dev/null || die "kayra drift after the deploy that undid it: $(jq -c .servers "${work}/drift.json")"
+echo "✓ kayra drift names a changed file and a stopped container; a deploy puts both right"
 
 # ── 5b: two directories whose files only differ in content ──────────────────
 step "5b an image is built from its own directory's files"

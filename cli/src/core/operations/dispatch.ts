@@ -15,9 +15,12 @@ import { adopt, deploy, down, hosts, preview, provision, setup, up, verify } fro
 import { appBackups, appRestore, backupTest } from "../recipes/backup.ts";
 import { certsFor } from "../recipes/certs.ts";
 import { ssh } from "../recipes/ssh.ts";
-import { look } from "../status/look.ts";
+import { drift } from "../drift/compare.ts";
+import type { Report as DriftReport } from "../drift/model.ts";
+import { look, records } from "../status/look.ts";
+import { waitingOf } from "../status/waiting.ts";
 import type { History, Network, Tofu } from "../status/ports.ts";
-import type { Watched } from "../status/model.ts";
+import type { Change, Watched } from "../status/model.ts";
 import { findings, type Report } from "../validation/findings.ts";
 import type { Fleet, Server } from "../fleet/model.ts";
 import { gather } from "../validation/facts.ts";
@@ -85,6 +88,7 @@ const invocations = z.discriminatedUnion("name", [
   z.strictObject({ name: z.literal("job"), input: operations.job.input }),
   z.strictObject({ name: z.literal("status"), input: operations.status.input }),
   z.strictObject({ name: z.literal("validate"), input: operations.validate.input }),
+  z.strictObject({ name: z.literal("drift"), input: operations.drift.input }),
   z.strictObject({ name: z.literal("doctor"), input: operations.doctor.input }),
   z.strictObject({ name: z.literal("certs"), input: operations.certs.input }),
   z.strictObject({ name: z.literal("version"), input: operations.version.input }),
@@ -184,7 +188,7 @@ export const planOf = <N extends RecipeName>(ctx: Context, call: { readonly name
 export const hasPlan = (call: Invocation): call is RecipeCall => Object.hasOwn(plans, call.name);
 
 /** What each query answers. */
-export type Answers = { readonly "app.values": ValuesReport; readonly validate: readonly Report[]; readonly version: KayraVersion; readonly "app.runs": string; readonly "app.releases": string; readonly "app.log": string };
+export type Answers = { readonly "app.values": ValuesReport; readonly validate: readonly Report[]; readonly drift: readonly DriftReport[]; readonly version: KayraVersion; readonly "app.runs": string; readonly "app.releases": string; readonly "app.log": string };
 
 type Queries = { readonly [N in QueryName]: (ctx: Context, input: InputOf<N>) => Promise<Result<Answers[N], string>> };
 
@@ -202,6 +206,17 @@ const deployerAnswer = async (ctx: Context, name: "app.runs" | "app.releases" | 
   return exit.code === 0 ? ok(exit.stdout) : err(exit.stderr.trim() || "the deployer query failed");
 };
 
+/** One server, or every one. */
+const chosen = (ctx: Context, name: string | undefined) =>
+  name === undefined ? ok(ctx.fleet.servers) : map(onServer(ctx, name), (one) => typed<readonly Server[]>([one]));
+
+/** What this checkout holds for a server that no setup brought to it; none where that is not known. */
+const undeployed = async (ctx: Context, server: Server) => {
+  const read = await records(server, ctx.network);
+  const waiting = read === undefined ? undefined : await waitingOf(server, read, ctx.history, Promise.resolve({ ref: "HEAD", fetched: true }));
+  return waiting?.kind === "known" ? waiting.changes : typed<readonly Change[]>([]);
+};
+
 const queries: Queries = {
   "app.values": async (ctx, input) => {
     const target = onApp(ctx, input);
@@ -215,9 +230,13 @@ const queries: Queries = {
   "app.releases": (ctx, input) => deployerAnswer(ctx, "app.releases", input),
   "app.log": (ctx, input) => deployerAnswer(ctx, "app.log", input),
   validate: async (ctx, input) => {
-    const chosen = input.server === undefined ? ok(ctx.fleet.servers) : map(onServer(ctx, input.server), (one) => Object.freeze([one]));
-    if (!chosen.ok) return chosen;
-    return ok(Object.freeze(await Promise.all(chosen.value.map(async (each) => typed<Report>({ server: each, findings: findings(await gather(ctx.fleet.root, each)) })))));
+    const servers = chosen(ctx, input.server);
+    if (!servers.ok) return servers;
+    return ok(Object.freeze(await Promise.all(servers.value.map(async (each) => typed<Report>({ server: each, findings: findings(await gather(ctx.fleet.root, each)) })))));
+  },
+  drift: async (ctx, input) => {
+    const servers = chosen(ctx, input.server);
+    return servers.ok ? ok(await drift(ctx.engine, servers.value, (server) => undeployed(ctx, server), ctx.signal)) : servers;
   },
   version: (ctx) => Promise.resolve(ok(ctx.version)),
 };

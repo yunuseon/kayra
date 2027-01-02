@@ -46,6 +46,7 @@ export const reaches = {
   job: { tool: "job" },
   status: { tool: "status" },
   validate: { tool: "validate" },
+  drift: { tool: "drift" },
   doctor: { tool: "doctor" },
   certs: { tool: "certs" },
   version: { tool: "version" },

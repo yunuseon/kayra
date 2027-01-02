@@ -320,6 +320,18 @@ export const parser = (fleet: Fleet) => {
               },
             ),
             command(
+              "drift",
+              object({
+                name: constant("drift"),
+                server: optional(server),
+                json: option("--json", { description: message`The differences as JSON on stdout, nothing on stderr.` }),
+              }),
+              {
+                brief: summary("drift"),
+                footer: footer(["kayra drift", "every server at once"], ["kayra drift shop-prod", "one; kayra plan shop-prod shows each difference in full"]),
+              },
+            ),
+            command(
               "validate",
               object({
                 name: constant("validate"),

@@ -1,12 +1,13 @@
 import { z } from "zod";
 import type { InputOf, QueryName } from "../../core/operations/catalog.ts";
 import { query, type Context } from "../../core/operations/dispatch.ts";
+import { driftJson } from "./drift.ts";
 import { validateJson } from "./validate.ts";
 import { parsed, releasesSchema, runsSchema } from "../../core/ctl/answers.ts";
 import { err, map, ok, type Result } from "../../lib/result.ts";
 import type * as wire from "./contract.gen.ts";
 
-type WireAnswers = { readonly "app.values": wire.AppValues; readonly validate: wire.Validation; readonly version: string; readonly "app.runs": wire.AppRuns; readonly "app.releases": wire.AppReleases; readonly "app.log": string };
+type WireAnswers = { readonly "app.values": wire.AppValues; readonly validate: wire.Validation; readonly drift: wire.Drift; readonly version: string; readonly "app.runs": wire.AppRuns; readonly "app.releases": wire.AppReleases; readonly "app.log": string };
 type Queries = { readonly [N in QueryName]: (context: Context, input: InputOf<N>) => Promise<Result<WireAnswers[N], string>> };
 // eslint-disable-next-line functional/prefer-immutable-types -- Zod schemas are immutable; each method returns a new schema
 const data = <T>(schema: z.ZodType<T>, text: Result<string, string>) => {
@@ -17,6 +18,7 @@ const data = <T>(schema: z.ZodType<T>, text: Result<string, string>) => {
 const queries: Queries = {
   "app.values": (context, input) => query(context, "app.values", input),
   validate: async (context, input) => map(await query(context, "validate", input), validateJson),
+  drift: async (context, input) => map(await query(context, "drift", input), driftJson),
   version: (context, input) => query(context, "version", input),
   "app.runs": async (context, input) => data(runsSchema, await query(context, "app.runs", input)),
   "app.releases": async (context, input) => data(releasesSchema, await query(context, "app.releases", input)),

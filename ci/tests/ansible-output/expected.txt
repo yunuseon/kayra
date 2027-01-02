@@ -22,4 +22,34 @@
           on stdout
         at ansible-output/play.yml:54
     8 ok · 5 changed · 1 skipped · 1 ignored · 1 failed
+--- check.yml
+    ▸ A preview
+    ~ A container somebody stopped
+    ~ Stacks · stopped
+    ~ A file somebody changed
+        --- before: <dir>/there
+        +++ after: <dir>/there
+        @@ -1 +1 @@
+        -by hand
+        +as the fleet says
+    ~ Write a file
+        --- before: <dir>/file
+        +++ after: <dir>/file
+        @@ -1,2 +1 @@
+        -first
+        -second
+        +changed
+    ~ handler › Follow the file
+        --- before
+        +++ after
+        @@ -1,3 +1,3 @@
+             path: <dir>/followed
+        -    state: absent
+        +    state: directory
+    6 ok · 5 changed
+--- KAYRA_CHANGES
+{"task": "A container somebody stopped", "label": "", "detail": "shop-db-1: Starting"}
+{"task": "Stacks", "label": "stopped", "detail": "shop-db-1: Starting"}
+{"task": "A file somebody changed", "label": "", "detail": "<dir>/there"}
+{"task": "Write a file", "label": "", "detail": "<dir>/file"}
 --- exit 2

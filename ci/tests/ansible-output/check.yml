@@ -1,0 +1,41 @@
+---
+- name: A preview
+  hosts: localhost
+  gather_facts: false
+  tasks:
+    - name: Only a finished run-once container would start again
+      compose_result:
+        starts: [init]
+
+    - name: A container somebody stopped
+      compose_result:
+        starts: [init, db]
+
+    - name: Stacks
+      compose_result:
+        starts: "{{ item.starts }}"
+      loop:
+        - {name: quiet, starts: [init]}
+        - {name: stopped, starts: [db]}
+      loop_control:
+        label: "{{ item.name }}"
+
+    - name: A file somebody changed
+      ansible.builtin.copy:
+        content: "as the fleet says\n"
+        dest: "{{ dir }}/there"
+        mode: "0644"
+
+    - name: Write a file
+      ansible.builtin.copy:
+        content: "changed\n"
+        dest: "{{ dir }}/file"
+        mode: "0644"
+      notify: Follow the file
+
+  handlers:
+    - name: Follow the file
+      ansible.builtin.file:
+        path: "{{ dir }}/followed"
+        state: directory
+        mode: "0755"

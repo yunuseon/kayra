@@ -22,7 +22,7 @@ export const ServerView = ({ name }: { readonly name: string }) => {
     ...note,
     remedies: note.remedies.filter((remedy) => !(remedy.kind === "go" && remedy.to.page === "server")),
   }));
-  const run = (operation: "plan" | "verify" | "ssh" | "deploy" | "setup") => () => {
+  const run = (operation: "plan" | "verify" | "deploy" | "setup") => () => {
     openOperation(operation, { server: facts.name });
   };
   return (
@@ -48,10 +48,6 @@ export const ServerView = ({ name }: { readonly name: string }) => {
           </>
         }
       >
-        <button type="button" class="button" onClick={run("ssh")}>
-          ssh
-          {seen?.ssh.state === "refused" ? <span class="aside">off</span> : null}
-        </button>
         {facts.commands.includes("verify") ? (
           <button type="button" class="button" onClick={run("verify")}>
             verify<span class="aside">read only</span>

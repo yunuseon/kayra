@@ -95,7 +95,7 @@ export const attention = (servers: readonly ServerFacts[], seen: readonly Server
             tone: "bad",
             title: `${last.command} failed`,
             text: `The last run on ${facts.name} failed. Its log says where.`,
-            remedies: [{ kind: "go", label: "open the run", to: { page: last.session ? "session" : "run", id: last.id } }],
+            remedies: [{ kind: "go", label: "open the run", to: { page: "run", id: last.id } }],
           }),
         ])
       : Object.freeze([]);
@@ -106,8 +106,8 @@ export const attention = (servers: readonly ServerFacts[], seen: readonly Server
       typed<Note>({
         tone: "active",
         title: `running: ${run.command}`,
-        text: run.session ? "An SSH session is open." : "Still going.",
-        remedies: [{ kind: "go", label: run.session ? "open the session" : "follow it", to: { page: run.session ? "session" : "run", id: run.id } }],
+        text: "Still going.",
+        remedies: [{ kind: "go", label: "follow it", to: { page: "run", id: run.id } }],
       }),
     );
   return Object.freeze([...reached.filter((note) => note.tone === "bad"), ...failed, ...reached.filter((note) => note.tone !== "bad"), ...running]);

@@ -27,7 +27,7 @@ export const Journal = ({ server, limit }: { readonly server?: string; readonly 
     <div class="panel scroll-x">
       <div class="journal">
         {shown.map((run) => (
-          <Link key={run.id} to={{ page: run.session ? "session" : "run", id: run.id }} class="jrow">
+          <Link key={run.id} to={{ page: "run", id: run.id }} class="jrow">
             <span class="when">{clock(run.started, at)}</span>
             <Dot tone={runTone[run.state]} label={run.state} />
             <span class="ellipsis">{run.command}</span>

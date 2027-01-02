@@ -139,8 +139,8 @@ Session output carries the same run events. Forward each output `chunk` to a
 terminal emulator and send its input with
 `POST /api/sessions/<id>/input` and `{"text":"..."}`. Send input requests in
 order. Input requests are not stored separately; terminal output, including
-anything echoed by the shell, is part of the run record. Leaving a browser
-page or closing an event stream keeps the session running.
+anything echoed by the shell, is part of the run record. Closing an
+event stream keeps the session running.
 
 ### Errors
 
@@ -850,19 +850,6 @@ No input fields.
 | Status | Response | Content type |
 | --- | --- | --- |
 | `200` | The fleet | `application/json` |
-
-### `GET /api/directories`
-
-Browse local directories for app.check
-
-| Parameter | In | Type | Required |
-| --- | --- | --- | --- |
-| `path` | query | `string` | no |
-
-| Status | Response | Content type |
-| --- | --- | --- |
-| `200` | Directories only, relative paths resolved from the fleet | `application/json` |
-| `400` | Directory cannot be read | — |
 
 ### `GET /api/runs`
 

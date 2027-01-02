@@ -13,7 +13,6 @@ import { facts } from "./commands.ts";
 import type * as wire from "../wire/contract.gen.ts";
 import { catalog } from "../wire/contract.ts";
 import { openapi } from "./openapi.ts";
-import { directories } from "./directories.ts";
 import { inFlight, liveRuns } from "./live.ts";
 import { options } from "../wire/schemas.ts";
 import { requestBody } from "./protocol.ts";
@@ -124,10 +123,7 @@ export const createApi = (api: Api) => {
     const ndjson = request.headers.accept?.includes("application/x-ndjson") === true;
     if (method === "GET" && path === "/api/operations") answerJson(response, 200, catalog());
     else if (method === "GET" && path === "/api/openapi.json") answerJson(response, 200, openapi(api.version));
-    else if (method === "GET" && path === "/api/directories") {
-      const result = await directories(url.searchParams.get("path") ?? ".", api.fleet.root);
-      if (result.ok) answerJson(response, 200, result.value); else send(response, 400, `${result.error}\n`);
-    } else if (method === "GET" && path === "/api/fleet") {
+    else if (method === "GET" && path === "/api/fleet") {
       const factsOfFleet: wire.FleetFacts = { fleet: api.fleet.root.split(sep).at(-1) ?? "", version: api.version, servers: api.fleet.servers.map(facts) };
       answerJson(response, 200, factsOfFleet);
     } else if (method === "POST" && named !== null) await operate(served, request, response, named[1] ?? "", named[2] !== undefined, ndjson);

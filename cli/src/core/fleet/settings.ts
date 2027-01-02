@@ -107,7 +107,7 @@ export const settings: readonly Setting[] = [
     "notifier",
     any,
     z.discriminatedUnion("kind", [z.strictObject({ kind: z.literal("ntfy"), url: text, topic: z.string().regex(/^[\w-]{1,64}$/) })]),
-    "Where alerts go — the deployer's (a failed deploy of an app's ref, a failed job) and the monitor's: kind ntfy, a message to topic on the ntfy server at url when an alert opens and when it is resolved; the token in notifier_ntfy_token.",
+    "Where alerts go — the deployer's (a failed deploy of an app's ref, a failed job, a token or certificate about to run out) and the monitor's: kind ntfy, a message to topic on the ntfy server at url when an alert opens and when it is resolved; the token in notifier_ntfy_token.",
   ),
 
   // Secrets

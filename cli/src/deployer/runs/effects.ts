@@ -1,13 +1,15 @@
 import { randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, rmSync, statfsSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { connect } from "node:tls";
 import { all, err, ok } from "../../lib/result.ts";
 import type { App } from "../app.ts";
 import type { Owner, RunId } from "../brand.ts";
 import { builderPrepare, builderResolve } from "../build/client.ts";
 import { appFiles, appLogs, clearHalfMade, composeRuntime, copyFile, copyLogs, downCopy, imagesFile, policy, routesFile, upCopy, upShared, type Execute } from "../build/compose.ts";
 import { candidateHeader, containerFormat, copyHeader, liveCopy, parseAppContainers } from "../build/blue-green.ts";
-import { forge } from "../forges/forge.ts";
+import { forge, type Answered, type Validity } from "../forges/forge.ts";
+import type { ExpiryWorld } from "./expiry.ts";
 import { forgeRepo } from "../../lib/forge-repo.ts";
 import { spawnLines } from "../process.ts";
 import { copyRoutesPath, mounts, runsDir, token, type Settings } from "../settings.ts";
@@ -176,4 +178,40 @@ export const databaseEffects = (s: Settings, fx: Effects, log: (line: string) =>
     replacing: fx.replacing,
     deploy: (app, commit) => deploy(app, commit, siteOf(s), fx),
   });
+};
+
+const defaultCertificate = "TRAEFIK DEFAULT CERT";
+
+/** The certificate Traefik serves for a host; its chain is verify's business, its end is ours. */
+const certificateOf = (host: string) =>
+  new Promise<Validity>((resolve) => {
+    const socket = connect({ host: "traefik", port: 443, servername: host, rejectUnauthorized: false, timeout: 10_000 }, () => {
+      const certificate = socket.getPeerCertificate();
+      resolve(certificate.subject.CN === defaultCertificate
+        ? { kind: "unknown", why: "Traefik has none for it yet" }
+        : { kind: "until", at: Date.parse(certificate.valid_to) });
+      socket.end();
+    });
+    const failed = (why: string) => {
+      resolve({ kind: "unknown", why });
+      socket.destroy();
+    };
+    socket.on("error", (error: { readonly message: string }) => { failed(error.message); });
+    socket.on("timeout", () => { failed("no answer"); });
+  });
+
+/** What the expiry job asks: the forges, with the platform's tokens, and Traefik. */
+export const expiryWorld: ExpiryWorld = {
+  ask: async (url, headers) => {
+    try {
+      const response = await fetch(url, { headers, signal: AbortSignal.timeout(15_000) });
+      const body = await response.text();
+      const json: unknown = response.headers.get("content-type")?.includes("json") === true ? JSON.parse(body) : undefined;
+      return typed<Answered>({ status: response.status, header: (name) => response.headers.get(name) ?? undefined, json });
+    } catch {
+      return undefined;
+    }
+  },
+  token,
+  certificate: certificateOf,
 };

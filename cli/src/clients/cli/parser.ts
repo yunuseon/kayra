@@ -292,7 +292,7 @@ export const parser = (fleet: Fleet) => {
               object({
                 name: constant("job"),
                 server,
-                job: argument(choice(["gc", "renovate", "databases"] as const, { metavar: "JOB", suggest: "nearest" }), {
+                job: argument(choice(["gc", "renovate", "databases", "expiry"] as const, { metavar: "JOB", suggest: "nearest" }), {
                   description: message`Which job`,
                 }),
                 noPrs: option("--no-prs", { description: message`Renovate: log what would change, open no PRs.` }),

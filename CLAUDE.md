@@ -192,7 +192,7 @@ On the server:
 ├── .env                             incl. COMPOSE_FILE: plain `docker compose` works here
 ├── apps/<app>.json                  ← the registration, by the app role: what may deploy where
 ├── app-secrets/<app>/<KEY>          ← written by bin/app-apply, read by the deployer only
-├── runs/<app>/<id>/{meta.json,log}  ← every run, newest 50 per app (runs/_gc, runs/_renovate, runs/_databases: the jobs)
+├── runs/<app>/<id>/{meta.json,log}  ← every run, newest 50 per app (runs/_gc, runs/_renovate, runs/_databases, runs/_expiry: the jobs)
 ├── backups/databases/<app>/<service>/<database>.dump  ← the newest dump of each declared database; backups/restore/: what a restore fetched
 ├── traefik/dynamic/app_<app>.yml    ← a blue/green app's live copy, written by the deployer
 ├── releases/<app>/<time>-<sha>.env  ← every successful deploy: rollback and GC work from these
@@ -331,6 +331,7 @@ the app secrets, and Traefik never routes to it.
   platform role writes them from `git_token` / `renovate_token`; the ones in
   `tokens_from_setup` are written by the server's own `setup.yml` instead, as
   where it hosts the forge that mints them.
+- **What runs out is looked at daily** (job `expiry`, 08:00 UTC, `cli/src/deployer/runs/expiry.ts`): each platform token is asked of the forge that issued it (`validity` in its adapter: GitHub names the end in a header, GitLab in `/personal_access_tokens/self`, a Forgejo's have none; 401 is refused), each certificate of the platform's pages and the apps' hosts is read from Traefik. One alert per token and one for all certificates, at 14 or 10 days, and a second (`.last`) at 3; something that did not answer neither raises nor resolves. Their keys start with `_expiry.`: `kayra verify` notes those and fails on any other open alert, so a warning never fails a deploy. A new token kayra keeps gets its entry in `gatherExpiry`.
 - **Alerts go through a notifier** (`cli/src/deployer/forges/notify.ts`: `raise` / `resolve` per key, `decide()` pure). A failed deploy of an app's own ref (a push or the poll) or a failed job raises; a failed `kayra app deploy|rollback` does not, since whoever started it is watching; any success resolves. The one notifier is `ntfy` (`cli/src/deployer/forges/ntfy.ts`): a message to `notifier.topic` on the ntfy server at `notifier.url` when an alert opens and one when it is resolved, published with `notifier_ntfy_token` (in `deployer-secrets/`, which only the deployer mounts). A push has no state, so open alerts are kept in `/opt/platform/alerts/<key>`, each holding its title. The monitor sends to the same `notifier`. A notifier's failure lands in the run's log, never fails the run. A new notifier is a new `kind` in the `notifier` setting and an adapter for `Notifier`.
 - **Releases are the source of truth for GC and rollback.** Every successful
   deploy writes `releases/<app>/<time>-<sha>.env`. The nightly registry GC

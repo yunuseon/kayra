@@ -1,7 +1,7 @@
 import { useEffect, useState } from "preact/hooks";
 import type { AppReleases, AppRuns } from "../../../cli/src/clients/wire/contract.gen.ts";
 import { operation, type Answer } from "../api.ts";
-import { show } from "../components/operation.tsx";
+import { openOperation } from "../components/operation.tsx";
 import { Dot, Header, Pill, Problem, Waiting } from "../components/ui.tsx";
 import { ago, duration } from "../time.ts";
 import { typed } from "../typed.ts";
@@ -75,7 +75,7 @@ const Releases = ({ server, app }: { readonly server: string; readonly app: stri
           {release.live ? (
             <Pill tone="ok">live</Pill>
           ) : (
-            <button class="button small" onClick={() => { show({ name: "app.rollback", server, app, sha: release.sha }); }}>
+            <button class="button small" onClick={() => { openOperation("app.rollback", { server, app, sha: release.sha }); }}>
               Roll back to it
             </button>
           )}
@@ -118,7 +118,7 @@ export const AppView = ({ server, app }: { readonly server: string; readonly app
           class="inline"
           onSubmit={(event) => {
             event.preventDefault();
-            show({ name: "app.deploy", server, app, ...(ref.trim() === "" ? {} : { ref: ref.trim() }) });
+            openOperation("app.deploy", { server, app, ...(ref.trim() === "" ? {} : { ref: ref.trim() }) });
           }}
         >
           <input value={ref} onInput={(event) => { setRef(event.currentTarget.value); }} placeholder="its ref" spellcheck={false} aria-label="Branch, tag or commit" />
@@ -151,12 +151,6 @@ export const AppView = ({ server, app }: { readonly server: string; readonly app
           <Log server={server} app={app} run={run} />
         )}
       </section>
-      <p class="tone-muted small">
-        Purging an app's data is irreversible:{" "}
-        <button class="link danger-link" onClick={() => { show({ name: "app.purge", server, app }); }}>
-          purge {app}'s volumes
-        </button>
-      </p>
     </>
   );
 };

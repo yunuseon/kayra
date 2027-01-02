@@ -7,10 +7,11 @@ import { operation, operationNames } from "../src/core/operations/catalog.ts";
 import { catalog } from "../src/clients/wire/contract.ts";
 import { operationOf, reaches as mcpReaches, tools } from "../src/clients/mcp/tools.ts";
 import { invocation } from "../src/core/operations/dispatch.ts";
-import { defaults, fields, inputOf, onServer, reaches as uiReaches } from "../../web/src/operations.ts";
+import { defaults, fields, inputOf, offered, onServer, reaches as uiReaches } from "../../web/src/operations.ts";
 import { fleet, server } from "./support.ts";
 
-// Every client offers every kayra operation. The command line's share: each
+// The command line and the agent tools offer every kayra operation, the
+// browser reading and deploying alone. The command line's share: each
 // catalog operation has a sample argument list (reaches, which the compiler
 // already holds complete), and parsing it lands on that very operation.
 
@@ -22,20 +23,10 @@ const shop = server(
   },
 );
 
-test("server action bars offer SSH everywhere, hosts only for multipass, and app operations only on platform servers", () => {
-  const facts = { name: "lab", kind: "platform", target: "multipass", domain: "lab.test", apps: [], commands: ["deploy", "job"] } as const;
-  const offered = onServer(catalog(), facts).map((info) => info.name);
-  strictEqual(
-    offered.includes("hosts") &&
-      offered.includes("ssh") &&
-      offered.includes("ssh.exec") &&
-      offered.includes("app.purge") &&
-      offered.includes("job"),
-    true,
-  );
-  const box = onServer(catalog(), { ...facts, kind: "custom", target: "home", commands: ["setup"] }).map((info) => info.name);
-  strictEqual(box.includes("ssh") && box.includes("setup"), true);
-  strictEqual(box.includes("hosts") || box.includes("app.deploy") || box.includes("job"), false);
+test("a server's action bar offers reading it and deploying to it, and setup only where that is the deploy", () => {
+  const facts = { name: "lab", kind: "platform", target: "multipass", domain: "lab.test", apps: [], commands: ["deploy", "setup", "plan", "verify", "apps", "down", "job"] } as const;
+  deepStrictEqual(onServer(catalog(), facts).map((info) => info.name).toSorted(), ["app.deploy", "app.log", "app.releases", "app.rollback", "app.runs", "deploy", "plan", "verify"]);
+  deepStrictEqual(onServer(catalog(), { ...facts, kind: "custom", target: "home", commands: ["setup", "plan"] }).map((info) => info.name).toSorted(), ["plan", "setup"]);
 });
 const commandLine = parser(fleet(shop));
 
@@ -63,9 +54,11 @@ test("every operation says what it does, in one line, for every client to show",
   });
 });
 
-test("every operation has a UI entry and its schema form preserves the CLI's invocation", () => {
-  deepStrictEqual(Object.keys(uiReaches).toSorted(), [...operationNames].toSorted());
-  catalog().forEach((info) => {
+test("the browser offers nothing that destroys, and each form preserves the CLI's invocation", () => {
+  const shown = offered(catalog());
+  deepStrictEqual(shown.map((info) => info.name).toSorted(), Object.keys(uiReaches).toSorted());
+  shown.forEach((info) => {
+    strictEqual(info.effect === "destroys", false, info.name);
     strictEqual(uiReaches[info.name].label.length > 0 && uiReaches[info.name].icon.length > 0, true, info.name);
     strictEqual(
       fields(info.input).every((field) => field.supported),
@@ -73,10 +66,10 @@ test("every operation has a UI entry and its schema form preserves the CLI's inv
       `${info.name}: unsupported form input`,
     );
     const argv = reaches[info.name].map((word) => (word === "SERVER" ? "shop" : word === "APP" ? "shop" : word));
-    const parsed = info.name === "version" ? undefined : parseSync(commandLine, argv);
-    if (parsed !== undefined && !parsed.success) throw new Error(`${info.name} does not parse`);
-    const command = parsed?.value.command;
-    const seed = command === undefined || command.name === "serve" || command.name === "mcp" ? {} : fromCommand(command).invocation.input;
+    const parsed = parseSync(commandLine, argv);
+    if (!parsed.success) throw new Error(`${info.name} does not parse`);
+    const { command } = parsed.value;
+    const seed = command.name === "serve" || command.name === "mcp" ? {} : fromCommand(command).invocation.input;
     const original = operation(info.name).input.parse(seed);
     const edited = inputOf(info.input, defaults(info.input, seed));
     deepStrictEqual(operation(info.name).input.parse(edited), original, info.name);

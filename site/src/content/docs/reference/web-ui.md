@@ -4,8 +4,10 @@ description: kayra serve, the fleet in the browser on the operator's machine.
 ---
 
 `kayra serve` serves a web interface for the fleet from the operator's machine. It
-shows the same fleet as the command line and runs the same commands through
-the same plans and guards. It is a view of the CLI, not a second control plane.
+shows the fleet's status and handles deploys, through the same plans and guards
+as the command line. Everything else, from registering an app to an SSH session
+or destroying a server, is the [command line's](../cli/) and the
+[agent tools'](../mcp/).
 
 ```bash
 kayra serve                         # opens the browser
@@ -31,31 +33,25 @@ bottom says which fleet and kayra this is and how many servers answer.
   that is off, servers behind the pin (with the command that records it), last
   runs that failed, and runs still going.
 - **A server:** the same facts, the same notes for it alone, its apps, the
-  commands it offers (deploy, apps, verify, setup, plan, …, down), and the
-  runs started from here.
+  commands it offers (`verify`, `plan`, and `deploy`, or `setup` on a server
+  without the platform), and the runs started from here.
 - **An app:** its runs on the server (state, commit, why, when, how long),
   its releases with the live one marked and a rollback for each other one,
   and a run's log with errors and warnings marked. Deploy a branch, tag or
   commit from here.
 - **Validate** and **Doctor:** `kayra validate`'s findings per server, and
   `kayra doctor`'s checks as a run.
-- **⌘K:** go to any page, server or app, or run any command, by typing a few
-  letters.
-- **SSH terminal:** an interactive SSH session with terminal input and output.
-  The Runs page links back to open and finished sessions.
+- **⌘K:** go to any page, server or app, or run one of these commands, by
+  typing a few letters.
 
 ## Running a command
 
-Commands open a form generated from the operation catalog. Server and app
-pickers use the fleet; removed app names can still be entered. For `app check`,
-enter a repository path or browse local directories. Paths resolve on the
-machine running `kayra serve`, relative to the fleet.
+Commands open a form generated from the operation catalog, with the fleet's
+servers and apps to pick from.
 
-Plans and SSH sessions show their steps before starting. **Verbose output**
-enables Ansible's full output; **Dry run** shows the plan without running it.
-Status offers **offline**, and the Renovate job offers **noPrs**. Array inputs,
-including SSH command arguments, take one item per line and preserve spaces
-within each item. Queries show their answers in the form.
+Plans show their steps before starting. **Verbose output** enables Ansible's
+full output; **Dry run** shows the plan without running it. Queries show their
+answers in the form.
 
 The plan lists each step with a glyph for its kind: ◆ a guard that stops the
 plan, ◇ a check, ? a confirmation, ❯ a run. **Run** starts it; on a real
@@ -73,19 +69,13 @@ the server's name is typed. Then the run's page shows:
 
 - One run at a time per server: a second on the same server is refused until the first has ended.
 - Before a change to a server that is not a Multipass VM, kayra asks for the
-  server's name, and it checks that on the server side too. `kayra down`'s own
-  confirmation comes on top.
+  server's name, and it checks that on the server side too.
 - Hetzner and home servers still change only from a clean `main` with the
   pinned kayra: the plans carry the same guards.
 - Sudo passwords use password fields. Answers are cleared after
   submission and never enter the run record.
 - Each run is recorded as JSON lines in the fleet's `.cache/ui/runs/`; the
   Runs page lists them after a restart too.
-
-SSH opens a terminal with 120 columns and 32 rows. Leaving its page keeps the
-session open; **Close session** disconnects it. A reload reconnects to an open
-session and replays its output. Input requests are sent in order and are not
-stored separately; output, including anything echoed by the shell, is recorded.
 
 ## Who gets in
 

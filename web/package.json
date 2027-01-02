@@ -13,7 +13,6 @@
     "@fontsource/ibm-plex-sans": "5.3.0",
     "@fontsource/jetbrains-mono": "5.3.0",
     "@preact/signals": "2.11.4",
-    "@xterm/xterm": "6.0.0",
     "preact": "11.0.2"
   },
   "devDependencies": {

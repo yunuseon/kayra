@@ -1,7 +1,7 @@
 import { signal } from "@preact/signals";
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { OperationInfo } from "../../../cli/src/clients/wire/contract.gen.ts";
-import { onServer, reaches, type Draft } from "../operations.ts";
+import { offered, onServer, reaches, type Draft } from "../operations.ts";
 import { ranked, type Choice } from "../fuzzy.ts";
 import type { Route } from "../router.ts";
 import { catalog, fleet, go } from "../state.ts";
@@ -27,8 +27,8 @@ const items = () => {
     { label: "overview", hint: "every server", icon: "›", line: "open /", go: { page: "fleet" } },
     { label: "runs", hint: "what ran from here", icon: "›", line: "open /runs", go: { page: "runs" } },
     { label: "validate", hint: "the fleet beyond its schemas", icon: "›", line: "open /validate", go: { page: "validate" } },
-    ...operations
-      .filter((operation) => operation.scope === "fleet" || operation.scope === "repo")
+    ...offered(operations)
+      .filter((operation) => operation.scope === "fleet")
       .map((operation) =>
         typed<Item>({ label: words(operation.name), hint: operation.summary, icon: reaches[operation.name].icon, line: `kayra ${words(operation.name)}`, run: { name: operation.name, input: {} }, effect: operation.effect, real: false }),
       ),
@@ -58,7 +58,7 @@ const badge = (item: Item) => {
   if ("go" in item) return { text: "jump", class: "badge badge-jump", guard: "opens it" };
   if (item.effect === "reads") return { text: "read only", class: "badge badge-reads", guard: "reads, changes nothing" };
   const guard = item.real ? "shows its plan, then asks for the server's name" : "shows its plan first";
-  return item.effect === "destroys" ? { text: "destroys", class: "badge badge-destroys", guard } : { text: "changes", class: "badge badge-changes", guard };
+  return { text: "changes", class: "badge badge-changes", guard };
 };
 
 const choose = (item: Item) => {
@@ -67,7 +67,7 @@ const choose = (item: Item) => {
   else openOperation(item.run.name, item.run.input);
 };
 
-/** ⌘K: go anywhere, run anything, by typing a few letters of it. */
+/** ⌘K: go anywhere, run what the browser offers, by typing a few letters of it. */
 export const Palette = () => {
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState(0);

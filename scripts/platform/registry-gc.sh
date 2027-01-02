@@ -31,7 +31,8 @@ for dir in "$releases"/*/; do
     done
 done > "$work/refs"
 docker ps -a --format '{{.Image}}' >> "$work/refs"
-sed -E 's#^[^/]+:[0-9]+/##' "$work/refs" | sort -u > "$work/keep"
+# A release names an image by tag and digest; the registry lists tags.
+sed -E 's#^[^/]+:[0-9]+/##; s#@sha256:.*$##' "$work/refs" | sort -u > "$work/keep"
 ls -1 "$releases" 2>/dev/null > "$work/released" || true
 ls -1 "${platform_dir}/apps" 2>/dev/null | sed -n 's/^\(.*\)\.json$/\1/p' > "$work/registered" || true
 

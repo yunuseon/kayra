@@ -15,7 +15,8 @@
 #      containers keep serving
 #   3  the app as this checkout knows it, in a commit of its own (what an app
 #      does when kayra's contract changes), then a new commit by webhook;
-#      deploying it again builds nothing (CACHED)
+#      deploying it again builds nothing (CACHED);
+#      the image runs by its digest, and verify notices one that is not the release's
 #   4  a commit the compose policy refuses: the run fails, the old one serves
 #      then one that never gets healthy, and one that starts but does not
 #      answer its check: each fails, and the release before it runs again
@@ -382,6 +383,16 @@ run="$(await_run "$before")"
 [ "$(state_of "$run")" = success ] || die "deploying v3 again: ${run}"
 kayra_cmd app logs "$server" sample | grep -q "CACHED localhost:5000/sample/web" || die "deploying the same commit again rebuilt the image"
 echo "✓ the same commit again: CACHED"
+runs="$(multipass exec "$vm_name" -- sudo docker inspect -f '{{.Config.Image}}' sample-web-1)"
+[[ "$runs" =~ ^localhost:5000/sample/web:[0-9a-f]{12}@sha256:[0-9a-f]{64}$ ]] || die "the app's image is not named by its digest: ${runs}"
+newest_record='/opt/platform/releases/sample/$(ls /opt/platform/releases/sample | sort | tail -1)'
+multipass exec "$vm_name" -- sudo sh -c "grep -qxF 'WEB_IMAGE=${runs}' \"${newest_record}\"" || die "the release does not record the image that runs: ${runs}"
+echo "✓ what runs is the image that was built, by its digest"
+multipass exec "$vm_name" -- sudo docker run -d --name stray --label com.docker.compose.project=sample "${runs%%@*}" >> "$log" 2>&1 || die "could not start the stray container"
+verified="$(kayra_cmd verify "$server" 2>&1)" && die "verify passes while another image runs for the app"
+grep -q "stray runs another image than the live release's" <<< "$verified" || die "verify does not name the container with another image: ${verified}"
+multipass exec "$vm_name" -- sudo docker rm -f stray >> "$log" 2>&1
+echo "✓ verify names a container that runs another image"
 kayra_cmd app logs "$server" sample | grep -q "ready  https://www.${domain}/  " || die "the deploy did not ask its route through Traefik"
 echo "✓ readiness: www.${domain} answered through Traefik"
 

@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { err, ok, type Result } from "../../lib/result.ts";
 import { field, registered, type App } from "../app.ts";
 import { owner, runId, sha, type Sha } from "../brand.ts";
+import type { Image } from "./bundle.ts";
 import type { Argv, Env } from "./compose.ts";
 import { body, json, send } from "../../lib/http.ts";
 import { page, runPage } from "../http/page.ts";
@@ -95,11 +96,20 @@ const run = async (argv: Argv, options: Parameters<typeof spawnLines>[1], line: 
   return exit.code === 0 ? ok<string>(exit.stdout) : err(`${argv.slice(0, 3).join(" ")} failed (exit ${String(exit.code)})`);
 };
 
-const sequence = async (steps: readonly (() => Promise<Result<string, string>>)[]) =>
-  steps.reduce<Promise<Result<string, string>>>(async (previous, next) => {
+/** Steps one after the other, each given what the one before it made; the first failure ends them. */
+const folded = async <T>(steps: readonly ((so: T) => Promise<Result<T, string>>)[], from: T) =>
+  steps.reduce<Promise<Result<T, string>>>(async (previous, next) => {
     const so = await previous;
-    return so.ok ? next() : so;
-  }, Promise.resolve(ok("")));
+    return so.ok ? next(so.value) : so;
+  }, Promise.resolve(ok(from)));
+
+const sequence = (steps: readonly (() => Promise<Result<string, string>>)[]) => folded<string>(steps, "");
+
+/** The planned ref with the digest resolve-images.sh ends with: the image it built or found, whatever the tag names later. */
+export const pinned = (planned: string, said: string) => {
+  const exact = said.trimEnd().split("\n").at(-1)?.split(" ")[1] ?? "";
+  return exact.startsWith(`${planned}@sha256:`) ? ok(exact) : err(`${planned}: resolve-images.sh gave no digest`);
+};
 
 /**
  * One app's checkout at a commit, its images built where the registry lacks
@@ -133,11 +143,16 @@ const prepareBundle = async (app: App, commit: Sha, s: Settings, line: Line) => 
     .split("\n")
     .filter((row) => row !== "")
     .map((row) => Object.freeze(row.split("\t")));
-  const built = await sequence(
-    artifacts.map(([name]) => () => {
-      line(`── Image ${name ?? "?"}`);
-      return run(["bash", s.resolveImages, app.name, root, "--ensure", name ?? ""], { env: buildEnv }, line);
+  const built = await folded(
+    artifacts.map(([name = "", variable = "", ref = ""]) => async (images: readonly Image[]) => {
+      line(`── Image ${name}`);
+      const ensured = await run(["bash", s.resolveImages, app.name, root, "--ensure", name], { env: buildEnv, capture: true }, line);
+      if (!ensured.ok) return ensured;
+      line(ensured.value.trim());
+      const exact = pinned(ref, ensured.value);
+      return exact.ok ? ok(typed<readonly Image[]>([...images, { variable, ref: exact.value }])) : exact;
     }),
+    typed<readonly Image[]>([]),
   );
   if (!built.ok) return built;
 
@@ -157,7 +172,7 @@ const prepareBundle = async (app: App, commit: Sha, s: Settings, line: Line) => 
   const blueGreen: unknown = JSON.parse(copies.value);
   return ok<unknown>({
     sha: commit,
-    images: artifacts.map(([, variable, ref]) => ({ variable, ref } as const)),
+    images: built.value,
     compose: files.map((file) => ({ path: file, content: readFileSync(join(root, file), "utf8") } as const)),
     routes: routed,
     ...(blueGreen === null ? {} : { blue_green: blueGreen }),

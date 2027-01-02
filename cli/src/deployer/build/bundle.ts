@@ -5,7 +5,7 @@ import { typed } from "../../lib/typed.ts";
 import { parseBlueGreen, type BlueGreen } from "./blue-green.ts";
 import { parseRoutes, type Route } from "./routes.ts";
 
-/** One built artifact: the compose variable naming it and the content-addressed ref the host daemon pulls. */
+/** One built artifact: the compose variable naming it and the ref the host daemon pulls, by digest: what was built, not what its tag names by then. */
 export type Image = { readonly variable: string; readonly ref: string };
 export type ComposeFile = { readonly path: string; readonly content: string };
 
@@ -36,13 +36,13 @@ export const parseBundle = (app: AppName, expected: Sha, json: unknown) => {
   const minted = sha(typeof commit === "string" ? commit : "");
   if (!minted.ok || minted.value !== expected) return err(`bundle: for ${String(commit)}, not ${expected}`);
   if (!Array.isArray(images) || !Array.isArray(compose) || compose.length === 0) return err("bundle: images or compose missing");
-  const own = new RegExp(`^localhost:5000/${app}/[a-z0-9._/-]+:[0-9a-f]{12}$`);
+  const own = new RegExp(`^localhost:5000/${app}/[a-z0-9._/-]+:[0-9a-f]{12}@sha256:[0-9a-f]{64}$`);
   const parsedImages = images.map((image: unknown) => {
     if (typeof image !== "object" || image === null) return typed<Image | string>("an image is not an object");
     const variable = field(image, "variable");
     const ref = field(image, "ref");
     if (typeof variable !== "string" || !/^[A-Z][A-Z0-9_]*_IMAGE$/.test(variable)) return `image variable ${String(variable)}`;
-    if (typeof ref !== "string" || !own.test(ref)) return `image ${String(ref)} is outside ${app}/`;
+    if (typeof ref !== "string" || !own.test(ref)) return `image ${String(ref)} is not one of ${app}/, by digest`;
     return typed<Image | string>({ variable, ref });
   });
   const parsedCompose = compose.map((file: unknown) => {

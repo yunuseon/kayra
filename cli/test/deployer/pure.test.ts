@@ -1,13 +1,15 @@
 import { deepStrictEqual, ok as assert, strictEqual } from "node:assert/strict";
 import { test } from "node:test";
 import { parseApp } from "../../src/deployer/app.ts";
+import { pinned } from "../../src/deployer/build/builder.ts";
 import { parseBundle, imagesEnv } from "../../src/deployer/build/bundle.ts";
 import { config, policy, up } from "../../src/deployer/build/compose.ts";
 import { matches, parseCron } from "../../src/deployer/cron.ts";
 import { expired, moved, releaseName, releases } from "../../src/deployer/runs/records.ts";
 import { renovate } from "../../src/deployer/runs/maintenance.ts";
 import { pushedRef } from "../../src/deployer/http/webhook.ts";
-import { commit, must, name, shop } from "./support.ts";
+import { ok } from "../../src/lib/result.ts";
+import { commit, digest, must, name, shop } from "./support.ts";
 
 test("cron: fields, ranges, steps, lists; 7 is Sunday", () => {
   const nightly = must(parseCron("0 3 * * *"));
@@ -45,17 +47,18 @@ test("registrations are checked, not trusted", () => {
 test("a bundle may only name the app's own images and relative compose files", () => {
   const good = {
     sha: commit("a"),
-    images: [{ variable: "WEB_IMAGE", ref: "localhost:5000/shop/web:0123456789ab" }],
+    images: [{ variable: "WEB_IMAGE", ref: `localhost:5000/shop/web:0123456789ab@${digest}` }],
     compose: [{ path: "deploy/compose.yml", content: "services: {}\n" }],
     routes: [{ host: "www", service: "web", port: 3000 }],
   };
   const bundle = must(parseBundle(name("shop"), commit("a"), good));
-  strictEqual(imagesEnv(bundle), "WEB_IMAGE=localhost:5000/shop/web:0123456789ab\n");
+  strictEqual(imagesEnv(bundle), `WEB_IMAGE=localhost:5000/shop/web:0123456789ab@${digest}\n`);
   deepStrictEqual(parseBundle(name("shop"), commit("b"), good).ok, false);
   deepStrictEqual(
-    parseBundle(name("shop"), commit("a"), { ...good, images: [{ variable: "WEB_IMAGE", ref: "localhost:5000/other/web:0123456789ab" }] }).ok,
+    parseBundle(name("shop"), commit("a"), { ...good, images: [{ variable: "WEB_IMAGE", ref: `localhost:5000/other/web:0123456789ab@${digest}` }] }).ok,
     false,
   );
+  deepStrictEqual(parseBundle(name("shop"), commit("a"), { ...good, images: [{ variable: "WEB_IMAGE", ref: "localhost:5000/shop/web:0123456789ab" }] }).ok, false, "a tag alone may name another image by the time it is pulled");
   deepStrictEqual(parseBundle(name("shop"), commit("a"), { ...good, compose: [{ path: "../../etc/x", content: "" }] }).ok, false);
   deepStrictEqual(parseBundle(name("shop"), commit("a"), { ...good, compose: [] }).ok, false);
   deepStrictEqual(parseBundle(name("shop"), commit("a"), { ...good, routes: undefined }).ok, false);
@@ -112,4 +115,12 @@ test("renovate: the optional settings only when set", () => {
   assert(!argv.includes("RENOVATE_GIT_URL"));
   assert(argv.includes("RENOVATE_DRY_RUN=full"));
   strictEqual(argv.at(-1), "renovate/renovate:1");
+});
+
+test("the image that is deployed is the one resolve-images.sh ends with, and no other", () => {
+  const planned = "localhost:5000/shop/web:0123456789ab";
+  deepStrictEqual(pinned(planned, `CACHED ${planned}@${digest}\n`), ok(`${planned}@${digest}`));
+  strictEqual(pinned(planned, `BUILT ${planned}\n`).ok, false);
+  strictEqual(pinned(planned, `BUILT localhost:5000/shop/api:0123456789ab@${digest}\n`).ok, false);
+  strictEqual(pinned(planned, "").ok, false);
 });

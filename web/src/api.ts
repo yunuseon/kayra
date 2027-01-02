@@ -45,7 +45,7 @@ export const start = (
   options: RunOptions,
   confirm?: string,
 ) =>
-  post<{ readonly run: string } | { readonly session: string }>(`/api/operations/${command.name}`, { input: command.input, options, ...(confirm === undefined ? {} : { confirm }) });
+  post<{ readonly run: string }>(`/api/operations/${command.name}`, { input: command.input, options, ...(confirm === undefined ? {} : { confirm }) });
 
 export const operation = <T>(name: string, input: unknown = {}) => post<T>(`/api/operations/${name}`, { input });
 
@@ -53,13 +53,6 @@ export const answerRun = (id: string, text: string) =>
   post<undefined>(`/api/runs/${encodeURIComponent(id)}/answers`, { text });
 
 export const cancelRun = (id: string) => post<undefined>(`/api/runs/${encodeURIComponent(id)}/cancel`, {});
-
-export const sessionInput = (id: string, text: string) =>
-  post<undefined>(`/api/sessions/${encodeURIComponent(id)}/input`, { text });
-export const closeSession = (id: string) =>
-  attempt(async () =>
-    answer<undefined>(await fetch(`/api/sessions/${encodeURIComponent(id)}`, { method: "DELETE" }), () => Promise.resolve(undefined)),
-  );
 
 export const runs = () => get<readonly RunSummary[]>("/api/runs");
 

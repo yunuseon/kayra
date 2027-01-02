@@ -2,7 +2,7 @@ import type { ComponentChildren } from "preact";
 import { href, trail, type Route } from "../router.ts";
 import { health, kayra, verdict } from "../reach.ts";
 import { fleet, go, now, route, status, theme, toggleTheme } from "../state.ts";
-import { show } from "./operation.tsx";
+import { openOperation } from "./operation.tsx";
 import { openPalette } from "./palette.tsx";
 import { Dot } from "./ui.tsx";
 
@@ -132,7 +132,7 @@ const Rail = () => {
             type="button"
             class="rail-item"
             onClick={() => {
-              show({ name: "doctor" });
+              openOperation("doctor");
             }}
           >
             <span class="rail-mark" aria-hidden="true" />
@@ -150,7 +150,6 @@ const mode: Readonly<Record<Route["page"], string>> = {
   app: "APP",
   runs: "RUNS",
   run: "RUN",
-  session: "SSH",
   validate: "VALIDATE",
   missing: "?",
 };

@@ -1,5 +1,5 @@
 import type { ServerFacts } from "../../../cli/src/clients/wire/contract.gen.ts";
-import { onServer, reaches } from "../operations.ts";
+import { offered, onServer, reaches } from "../operations.ts";
 import { catalog } from "../state.ts";
 import { openOperation } from "./operation.tsx";
 import { Effect, Problem, Waiting } from "./ui.tsx";
@@ -10,7 +10,7 @@ export const OperationActions = ({ server }: { readonly server?: ServerFacts }) 
   if (loaded.state === "failed") return <Problem failure={loaded.failure} />;
   const operations =
     server === undefined
-      ? loaded.value.filter((operation) => operation.scope === "fleet" || operation.scope === "repo")
+      ? offered(loaded.value).filter((operation) => operation.scope === "fleet")
       : onServer(loaded.value, server);
   return (
     <div class="action-grid">
@@ -18,7 +18,7 @@ export const OperationActions = ({ server }: { readonly server?: ServerFacts }) 
         <button
           key={operation.name}
           type="button"
-          class={`action${operation.effect === "destroys" ? " danger" : ""}`}
+          class="action"
           onClick={() => {
             openOperation(operation.name, server === undefined ? {} : { server: server.name });
           }}

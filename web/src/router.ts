@@ -5,7 +5,6 @@ export type Route =
   | { readonly page: "app"; readonly server: string; readonly app: string }
   | { readonly page: "runs" }
   | { readonly page: "run"; readonly id: string }
-  | { readonly page: "session"; readonly id: string }
   | { readonly page: "validate" }
   | { readonly page: "missing"; readonly path: string };
 import { typed } from "./typed.ts";
@@ -19,7 +18,6 @@ export const parse = (path: string) => {
   if (first === undefined) return typed<Route>({ page: "fleet" });
   if (first === "runs" && second === undefined) return typed<Route>({ page: "runs" });
   if (first === "runs" && second !== undefined && third === undefined) return typed<Route>({ page: "run", id: second });
-  if (first === "sessions" && second !== undefined && third === undefined) return typed<Route>({ page: "session", id: second });
   if (first === "validate" && second === undefined) return typed<Route>({ page: "validate" });
   if (first === "servers" && second !== undefined && third === undefined) return typed<Route>({ page: "server", server: second });
   if (first === "servers" && second !== undefined && third === "apps" && fourth !== undefined && parts.length === 4)
@@ -39,8 +37,6 @@ export const href = (route: Route) => {
       return "/runs";
     case "run":
       return `/runs/${encodeURIComponent(route.id)}`;
-    case "session":
-      return `/sessions/${encodeURIComponent(route.id)}`;
     case "validate":
       return "/validate";
     case "missing":
@@ -66,8 +62,6 @@ export const trail = (route: Route) => {
       return typed<readonly Crumb[]>([{ label: "runs" }]);
     case "run":
       return typed<readonly Crumb[]>([runs, { label: tail(route.id) }]);
-    case "session":
-      return typed<readonly Crumb[]>([runs, { label: `session ${tail(route.id)}` }]);
     case "validate":
       return typed<readonly Crumb[]>([{ label: "validate" }]);
     case "missing":

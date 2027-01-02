@@ -1,19 +1,14 @@
 import { signal } from "@preact/signals";
 import { useEffect, useRef, useState } from "preact/hooks";
-import type { Listed, OperationInfo, OperationName, Preview, RunOptions } from "../../../cli/src/clients/wire/contract.gen.ts";
+import type { Listed, Preview, RunOptions } from "../../../cli/src/clients/wire/contract.gen.ts";
 import { operation, preview, start, stream, type Answer, type Failure } from "../api.ts";
-import type { CommandInput } from "../commands.ts";
-import { defaults, fields, inputOf, reaches, type Draft, type Field, type Values } from "../operations.ts";
+import { defaults, fields, inputOf, offered, reaches, type Draft, type Field, type Offered, type OfferedInfo, type Values } from "../operations.ts";
 import { catalog, fleet, go } from "../state.ts";
-import { DirectoryPicker } from "./directory.tsx";
 import { Effect, Problem, Waiting } from "./ui.tsx";
 
 const selection = signal<Draft | undefined>(undefined);
-export const openOperation = (name: OperationName, input: Readonly<Record<string, unknown>> = {}) => {
+export const openOperation = (name: Offered, input: Readonly<Record<string, unknown>> = {}) => {
   selection.value = { name, input };
-};
-export const show = (command: CommandInput) => {
-  openOperation(command.name, Object.fromEntries(Object.entries(command).filter(([key]) => key !== "name")));
 };
 const close = () => {
   selection.value = undefined;
@@ -25,7 +20,6 @@ const kinds: Readonly<Record<string, { readonly glyph: string; readonly tone: st
   check: { glyph: "◇", tone: "tone-muted" },
   confirm: { glyph: "?", tone: "tone-bad" },
   run: { glyph: "❯", tone: "tone-accent" },
-  session: { glyph: ">", tone: "tone-accent" },
   note: { glyph: "·", tone: "tone-muted" },
 };
 
@@ -68,7 +62,6 @@ const FieldInput = ({
   readonly change: (value: string | boolean) => void;
   readonly server: string | boolean | undefined;
 }) => {
-  const [browsing, setBrowsing] = useState(false);
   const loaded = fleet.value;
   const servers = loaded.state === "ready" ? loaded.value.servers : [];
   const text = typeof value === "string" ? value : "";
@@ -108,17 +101,6 @@ const FieldInput = ({
             </option>
           ))}
         </select>
-      ) : field.type === "array" ? (
-        <textarea
-          id={id}
-          rows={3}
-          value={text}
-          required={field.required}
-          placeholder="One item per line"
-          onInput={(event) => {
-            change(event.currentTarget.value);
-          }}
-        />
       ) : (
         <div class="inline">
           <input
@@ -133,17 +115,6 @@ const FieldInput = ({
               change(event.currentTarget.value);
             }}
           />
-          {field.name === "dir" ? (
-            <button
-              type="button"
-              class="button"
-              onClick={() => {
-                setBrowsing(!browsing);
-              }}
-            >
-              Browse…
-            </button>
-          ) : null}
         </div>
       )}
       {field.name === "app" ? (
@@ -156,21 +127,6 @@ const FieldInput = ({
         </datalist>
       ) : null}
       {field.description === "" ? null : <span class="hint">{field.description}</span>}
-      {field.type === "array" ? (
-        <span class="hint">One {field.name === "command" ? "argument" : "item"} per line. Spaces within a line are preserved.</span>
-      ) : null}
-      {browsing ? (
-        <DirectoryPicker
-          initial={text}
-          close={() => {
-            setBrowsing(false);
-          }}
-          choose={(path) => {
-            change(path);
-            setBrowsing(false);
-          }}
-        />
-      ) : null}
     </div>
   );
 };
@@ -182,7 +138,7 @@ const OperationForm = ({
   options,
   submit,
 }: {
-  readonly info: OperationInfo;
+  readonly info: OfferedInfo;
   readonly seed: Draft;
   readonly options: RunOptions;
   readonly submit: (value: Prepared) => void;
@@ -190,7 +146,7 @@ const OperationForm = ({
   const [values, setValues] = useState<Values>(() => defaults(info.input, seed.input));
   const [verbose, setVerbose] = useState(options.verbose ?? false);
   const [dryRun, setDryRun] = useState(options.dryRun ?? false);
-  const planned = info.kind === "plan" || info.kind === "session";
+  const planned = info.kind === "plan";
   const inputs = fields(info.input);
   const unsupported = inputs.some((field) => !field.supported);
   return (
@@ -261,7 +217,7 @@ const realServer = (draft: Draft) => {
   return facts?.target === "multipass" ? undefined : facts?.name;
 };
 
-const Review = ({ prepared, effect, back }: { readonly prepared: Prepared; readonly effect: OperationInfo["effect"]; readonly back: () => void }) => {
+const Review = ({ prepared, back }: { readonly prepared: Prepared; readonly back: () => void }) => {
   const { draft, options } = prepared;
   const [shown, setShown] = useState<Answer<Preview> | undefined>(undefined);
   const [typed, setTyped] = useState("");
@@ -300,7 +256,7 @@ const Review = ({ prepared, effect, back }: { readonly prepared: Prepared; reado
     const started = await start(draft, options, real === undefined ? undefined : typed);
     if (started.ok) {
       close();
-      go("session" in started.value ? { page: "session", id: started.value.session } : { page: "run", id: started.value.run });
+      go({ page: "run", id: started.value.run });
     } else setStarting(started.failure);
   };
   return (
@@ -368,8 +324,8 @@ const Review = ({ prepared, effect, back }: { readonly prepared: Prepared; reado
               done
             </button>
           ) : (
-            <button type="submit" class={effect === "destroys" ? "button danger" : "button primary"} disabled={!confirmed || starting === "starting"}>
-              {starting === "starting" ? "starting…" : real !== undefined ? `approve · ${invocation.command}` : draft.name === "ssh" ? "open terminal" : "run"}
+            <button type="submit" class="button primary" disabled={!confirmed || starting === "starting"}>
+              {starting === "starting" ? "starting…" : real !== undefined ? `approve · ${invocation.command}` : "run"}
             </button>
           )}
         </div>
@@ -378,7 +334,7 @@ const Review = ({ prepared, effect, back }: { readonly prepared: Prepared; reado
   );
 };
 
-const Query = ({ prepared, info, back }: { readonly prepared: Prepared; readonly info: OperationInfo; readonly back: () => void }) => {
+const Query = ({ prepared, info, back }: { readonly prepared: Prepared; readonly info: OfferedInfo; readonly back: () => void }) => {
   const [result, setResult] = useState<Answer<unknown> | undefined>(undefined);
   const [live, setLive] = useState(info.kind === "stream");
   useEffect(() => {
@@ -431,7 +387,7 @@ const Query = ({ prepared, info, back }: { readonly prepared: Prepared; readonly
   );
 };
 
-const Body = ({ draft, info }: { readonly draft: Draft; readonly info: OperationInfo }) => {
+const Body = ({ draft, info }: { readonly draft: Draft; readonly info: OfferedInfo }) => {
   const [prepared, setPrepared] = useState<Prepared | undefined>(undefined);
   const [seed, setSeed] = useState<Prepared>({ draft, options: {} });
   const back = () => {
@@ -455,8 +411,8 @@ const Body = ({ draft, info }: { readonly draft: Draft; readonly info: Operation
       </div>
       {prepared === undefined ? (
         <OperationForm info={info} seed={seed.draft} options={seed.options} submit={setPrepared} />
-      ) : info.kind === "plan" || info.kind === "session" ? (
-        <Review prepared={prepared} effect={info.effect} back={back} />
+      ) : info.kind === "plan" ? (
+        <Review prepared={prepared} back={back} />
       ) : (
         <Query prepared={prepared} info={info} back={back} />
       )}
@@ -498,7 +454,7 @@ export const OperationSheet = () => {
   }, [opened]);
   if (draft === undefined) return null;
   const loaded = catalog.value;
-  const info = loaded.state === "ready" ? loaded.value.find((item) => item.name === draft.name) : undefined;
+  const info = loaded.state === "ready" ? offered(loaded.value).find((item) => item.name === draft.name) : undefined;
   return (
     <div class="overlay" onClick={close}>
       <div
